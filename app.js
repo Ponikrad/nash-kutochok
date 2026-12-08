@@ -711,7 +711,7 @@
         ? "Відкрий сайт у Safari, натисни «Поділитися» (квадрат зі стрілкою), а потім «На початковий екран»."
         : "Натисни «Поділитися» (квадрат зі стрілкою внизу), прокрути й вибери «На початковий екран».";
     }
-    if (isAndroid()) return "У Chrome натисни меню ⋮ (вгорі праворуч) і вибери «Додати на головний екран» або «Встановити застосунок».";
+    if (isAndroid()) return "Натисни меню браузера ⋮ і вибери «Встановити», «Додати на головний екран» або «Додати на домашній екран».";
     return "Відкрий цей сайт на телефоні: просто відскануй QR-код камерою.";
   }
 
@@ -900,7 +900,8 @@
         try { await api.updatePushPrefs(sub.endpoint, prefs); }
         catch (e) { toast("Не вдалося: " + e.message); cb.checked = !cb.checked; prefs[p.key] = cb.checked; }
       });
-      return el("label", { class: "check-row pref" }, cb, el("span", {}, p.label, el("span", { class: "pref-hint" }, p.hint)));
+      return el("label", { class: "check-row pref" }, cb,
+        el("div", {}, el("div", { class: "pref-label" }, p.label), el("div", { class: "pref-hint" }, p.hint)));
     });
 
     const test = el("button", { type: "button", class: "btn btn-soft" }, "Надіслати тестове");

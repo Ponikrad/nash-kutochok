@@ -106,6 +106,12 @@ revoke all on
   public.wishes, public.photos, public.media, public.important_dates,
   public.push_subscriptions
 from anon;
+-- Функція сповіщень працює від імені service_role
+grant usage on schema public to service_role;
+grant select, insert, update, delete on
+  public.wishes, public.photos, public.media, public.important_dates,
+  public.push_subscriptions
+to service_role;
 
 -- ===== Приватне сховище для фото =====
 insert into storage.buckets (id, name, public)

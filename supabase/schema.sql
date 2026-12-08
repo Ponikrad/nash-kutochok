@@ -128,6 +128,20 @@ create policy "answers insert" on public.answers for insert to authenticated wit
 create policy "answers update" on public.answers for update to authenticated using (author = auth.uid());
 create policy "answers delete" on public.answers for delete to authenticated using (author = auth.uid());
 
+-- ===== Доступ до таблиць через API =====
+-- Явно відкриваємо таблиці для залогінених (на випадок, якщо в проєкті вимкнено
+-- «Grant API access to new tables automatically»). Анонімам — нічого.
+-- Що саме видно, все одно вирішують політики RLS вище.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.wishes, public.photos, public.media, public.important_dates,
+  public.answers, public.push_subscriptions
+to authenticated;
+revoke all on
+  public.wishes, public.photos, public.media, public.important_dates,
+  public.answers, public.push_subscriptions
+from anon;
+
 -- ===== Приватне сховище для фото =====
 insert into storage.buckets (id, name, public)
 values ('photos', 'photos', false)

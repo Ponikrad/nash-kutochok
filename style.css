@@ -294,8 +294,12 @@ select {
 .qr svg { width: 170px; height: 170px; background: #fff; border-radius: 12px; padding: 4px; }
 .qr svg path { fill: var(--espresso); }
 #settings-btn { flex-shrink: 0; }
+.pref { align-items: flex-start; padding: .55rem .7rem; background: var(--beige); border-radius: 12px; }
+.pref input { margin-top: .15rem; flex-shrink: 0; }
+.pref-hint { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); }
+#notify-btn { flex-shrink: 0; }
 
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   #logout { display: none; }
   /* На телефоні вкладки стають нижньою панеллю, як у застосунку */
   .tabs {

@@ -157,7 +157,15 @@
     async getPush(endpoint) { return must(await sb.from("push_subscriptions").select("*").eq("endpoint", endpoint).maybeSingle()); },
     async updatePushPrefs(endpoint, prefs) { must(await sb.from("push_subscriptions").update({ prefs }).eq("endpoint", endpoint)); },
     async deletePush(endpoint) { must(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint)); },
-    async testPush() { const r = must(await sb.functions.invoke("notify", { body: { type: "test" } })); return (r && r.sent) || 0; },
+    async testPush() {
+      const { data, error } = await sb.functions.invoke("notify", { body: { type: "test" } });
+      if (error) {
+        let detail = "";
+        try { const res = error.context; detail = `${res.status} ${await res.text()}`; } catch {}
+        throw new Error(detail || error.message);
+      }
+      return (data && data.sent) || 0;
+    },
   };
 
   const api = DEMO ? demoApi : sbApi;

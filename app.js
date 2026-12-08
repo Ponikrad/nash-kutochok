@@ -207,8 +207,7 @@
     state.me = loginOf(user.email);
     $("#login-screen").hidden = true;
     $("#app").hidden = false;
-    $("#user-name").textContent = "🤎 " + author();
-    renderTogether();
+    $("#user-name").textContent = author();
     const safe = (p, label) => p.catch((e) => { toast(`Помилка (${label}): ${e.message}`); return []; });
     [state.wishes, state.photos, state.media, state.dates] = await Promise.all([
       safe(api.list("wishes"), "хотілки"),
@@ -243,13 +242,8 @@
 
   $("#logout").addEventListener("click", async () => { await api.signOut(); state.user = null; showLogin(); });
 
-  function renderTogether() {
-    const box = $("#together");
-    if (!cfg.TOGETHER_SINCE) { box.hidden = true; return; }
-    const days = Math.floor((Date.now() - parseYmd(cfg.TOGETHER_SINCE)) / 86400000);
-    box.textContent = `разом уже ${days} ${plural(days, "день", "дні", "днів")} 🤎`;
-    box.hidden = false;
-  }
+  const togetherDays = () =>
+    cfg.TOGETHER_SINCE ? Math.floor((Date.now() - parseYmd(cfg.TOGETHER_SINCE)) / 86400000) : null;
 
   // ---------- tabs ----------
   document.querySelectorAll(".tab").forEach((t) =>
@@ -267,7 +261,7 @@
     $("#wish-cats").replaceChildren(...CATEGORIES.map((c) =>
       el("button", { type: "button", class: "chip" + (state.newCat === c.id ? " active" : ""), onclick: () => { state.newCat = c.id; renderCatChips(); } }, `${c.icon} ${c.label}`)
     ));
-    const all = [{ id: "all", icon: "", label: "Усі категорії" }, ...CATEGORIES];
+    const all = [{ id: "all", icon: "", label: "Усе" }, ...CATEGORIES];
     $("#cat-filter").replaceChildren(...all.map((c) =>
       el("button", { type: "button", class: "chip" + (state.cat === c.id ? " active" : ""), onclick: () => { state.cat = c.id; renderCatChips(); renderWishes(); } }, `${c.icon} ${c.label}`.trim())
     ));
@@ -284,38 +278,64 @@
     $("#wish-list").replaceChildren(...list.map(wishItem));
     const empty = $("#wish-empty");
     empty.hidden = list.length > 0;
-    empty.textContent = state.status === "done" ? "Ще нічого не викреслили, все попереду ✨" : "Список порожній. Що хочете зробити разом?";
+    empty.textContent = state.status === "done"
+      ? "Тут з'являтиметься все, що ви вже здійснили ✨"
+      : "Напишіть угорі першу хотілку: куди піти, що спробувати, що побачити";
   }
+
+  const avatar = (name) => {
+    if (!name) return null;
+    const mine = name === author();
+    return el("span", { class: "by", title: name },
+      el("span", { class: "avatar" + (mine ? "" : " them") }, name.trim()[0].toUpperCase()), name);
+  };
 
   function wishItem(w) {
     const c = catById(w.category);
     const memPhotos = state.photos.filter((p) => p.wish_id === w.id);
-    const meta = [c.label, w.author_name && `додав(ла) ${w.author_name}`, fmtDate(w.created_at)].filter(Boolean).join(" · ");
     const overdue = !w.done && w.planned_for && w.planned_for < today();
     return el("li", { class: "wish" + (w.done ? " done" : "") },
-      el("div", { class: "wish-icon" }, c.icon),
+      el("div", { class: "wish-tile", "aria-hidden": "true" }, c.icon),
       el("div", { class: "wish-body" },
         el("div", { class: "wish-title" }, w.title),
-        w.planned_for && el("button", {
-          type: "button", class: "plan-badge" + (overdue ? " overdue" : ""),
-          title: "Відкрити в календарі", onclick: () => goToDay(w.planned_for),
-        }, `📅 ${fmtDay(w.planned_for)}`),
         w.note && el("div", { class: "wish-note" }, w.note),
-        el("div", { class: "wish-meta" }, meta, w.done && w.done_at ? ` · ✓ зроблено ${fmtDate(w.done_at)}` : ""),
+        el("div", { class: "wish-meta" },
+          w.planned_for && el("button", {
+            type: "button", class: "plan-badge" + (overdue ? " overdue" : ""),
+            title: "Відкрити в календарі", onclick: () => goToDay(w.planned_for),
+          }, fmtDay(w.planned_for)),
+          avatar(w.author_name),
+          w.done && w.done_at && el("span", { class: "done-date" }, `✓ ${fmtDate(w.done_at)}`)
+        ),
         w.done && w.memory_text && el("blockquote", { class: "memory" }, w.memory_text),
         memPhotos.length > 0 && el("div", { class: "thumbs" },
           memPhotos.slice(0, 6).map((p) => el("img", { src: p.url, alt: "", loading: "lazy", onclick: () => openLightbox(p) }))
         ),
         w.done && !w.memory_text && !memPhotos.length &&
-          el("button", { type: "button", class: "link-btn", onclick: () => openMemoryModal(w) }, "+ додати спогад")
+          el("button", { type: "button", class: "link-btn", onclick: () => openMemoryModal(w) }, "Додати спогад")
       ),
-      el("div", { class: "wish-actions" },
-        w.done
-          ? el("button", { class: "icon-btn", title: "Спогад", onclick: () => openMemoryModal(w) }, "📝")
-          : el("button", { class: "icon-btn", title: "Запланувати", onclick: () => openPlanModal(w) }, "📅"),
-        el("button", { class: "icon-btn check" + (w.done ? " on" : ""), title: w.done ? "Повернути в «Хочемо»" : "Зроблено!", onclick: () => toggleWish(w) }, "✓"),
-        el("button", { class: "icon-btn", title: "Видалити", onclick: () => removeWish(w) }, "✕")
+      el("div", { class: "wish-side" },
+        el("button", {
+          class: "check" + (w.done ? " on" : ""), "aria-pressed": w.done ? "true" : "false",
+          title: w.done ? "Повернути в «Хочемо»" : "Здійснили!", "aria-label": w.done ? "Повернути в «Хочемо»" : "Позначити як здійснене",
+          onclick: () => toggleWish(w),
+        }, "✓"),
+        el("button", { class: "icon-btn more-btn", title: "Ще", "aria-label": "Інші дії", onclick: () => openWishMenu(w) }, "⋯")
       )
+    );
+  }
+
+  function openWishMenu(w) {
+    const act = (label, fn) => el("button", { type: "button", class: "btn btn-soft", onclick: () => { closeModal(); fn(); } }, label);
+    openModal(
+      el("h2", {}, w.title),
+      el("div", { class: "sheet" },
+        !w.done && act(w.planned_for ? "📅  Змінити дату" : "📅  Запланувати на дату", () => openPlanModal(w)),
+        w.done && act("📝  Спогад і фото", () => openMemoryModal(w)),
+        act(w.done ? "↺  Повернути в «Хочемо»" : "✓  Позначити як здійснене", () => toggleWish(w)),
+        act("🗑  Видалити", () => removeWish(w))
+      ),
+      el("div", { class: "modal-actions" }, el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"))
     );
   }
 
@@ -338,6 +358,13 @@
     } catch (e) { toast("Не вдалося: " + e.message); }
   }
 
+  const composer = $("#wish-form");
+  composer.addEventListener("focusin", () => composer.classList.add("open"));
+  document.addEventListener("pointerdown", (e) => {
+    if (!composer.contains(e.target) && !$("#wish-title").value.trim() && !$("#wish-note").value.trim())
+      composer.classList.remove("open");
+  });
+
   $("#wish-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = $("#wish-title").value.trim();
@@ -351,6 +378,8 @@
       state.wishes.unshift(row);
       $("#wish-title").value = "";
       $("#wish-note").value = "";
+      composer.classList.remove("open");
+      document.activeElement && document.activeElement.blur();
       if (state.status === "done") setStatus("todo");
       renderWishesAll();
       toast("Додано 🤎");
@@ -673,23 +702,49 @@
   $("#add-date").addEventListener("click", () => openDateModal(today()));
   $("#cal-add-date").addEventListener("click", () => openDateModal(state.calSel));
 
-  // Нагадування зверху: важливі дати на найближчий тиждень + сьогоднішні плани
-  function renderBanner() {
+  // Дошка: привітання, найближчі плани і дати, маленька статистика
+  function renderBanner() { renderBoard(); }
+
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? "Доброї ночі" : h < 12 ? "Доброго ранку" : h < 18 ? "Добрий день" : "Добрий вечір";
+  }
+
+  function whenText(day) {
+    const n = daysUntil(day);
+    if (n === 0) return "Сьогодні";
+    if (n === 1) return "Завтра";
+    if (n < 7) return `За ${n} ${plural(n, "день", "дні", "днів")}`;
+    return fmtDay(day);
+  }
+
+  function renderBoard() {
+    if (!state.user) return;
+    $("#greeting").textContent = `${greeting()}, ${author()}`;
+
     const t = today();
-    const items = [];
-    allDates().forEach((d) => {
-      const o = nextOcc(d), n = daysUntil(o);
-      if (n >= 0 && n <= 7) items.push({ day: o, n, text: `${kindById(d.kind).icon} ${d.title}` });
-    });
-    state.wishes.filter((w) => !w.done && w.planned_for === t)
-      .forEach((w) => items.push({ day: t, n: 0, text: `${catById(w.category).icon} ${w.title}` }));
-    items.sort((a, b) => a.n - b.n);
-    $("#banner").replaceChildren(...items.slice(0, 3).map((i) =>
-      el("button", { type: "button", class: "banner-item", onclick: () => goToDay(i.day) },
-        el("b", {}, i.n === 0 ? "Сьогодні" : i.n === 1 ? "Завтра" : `Через ${i.n} ${plural(i.n, "день", "дні", "днів")}`),
-        ": ", i.text)
-    ));
-    $("#banner").hidden = items.length === 0;
+    const items = [
+      ...state.wishes.filter((w) => !w.done && w.planned_for && w.planned_for >= t)
+        .map((w) => ({ day: w.planned_for, what: `${catById(w.category).icon} ${w.title}` })),
+      ...allDates().map((d) => ({ d, day: nextOcc(d) }))
+        .filter((x) => x.day >= t && daysUntil(x.day) <= 30)
+        .map(({ d, day }) => ({ day, what: `${kindById(d.kind).icon} ${d.title}`, note: dateNote(d, day) })),
+    ].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
+
+    $("#board-next").replaceChildren(...(items.length
+      ? items.map((i) => el("button", { type: "button", class: "next-item", onclick: () => goToDay(i.day) },
+          el("span", { class: "next-when" }, whenText(i.day)),
+          el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, i.note) : null)))
+      : [el("p", { class: "next-empty" }, "Найближчих планів поки немає. Відкрийте хотілку через «⋯» і поставте їй дату.")]));
+
+    const days = togetherDays();
+    const stat = (n, label) => el("div", {}, el("b", {}, n), label);
+    $("#board-stats").replaceChildren(...[
+      days !== null && stat(days, plural(days, "день разом", "дні разом", "днів разом")),
+      stat(state.wishes.filter((w) => !w.done).length, "хочемо"),
+      stat(state.wishes.filter((w) => w.done).length, "здійснили"),
+      days === null && stat(state.photos.length, "фото"),
+    ].filter(Boolean));
   }
 
   // =====================================================
@@ -784,7 +839,7 @@
       saveName.disabled = true;
       try {
         state.user = await api.updateProfile(name, old);
-        $("#user-name").textContent = "🤎 " + author();
+        $("#user-name").textContent = author();
         [state.wishes, state.photos, state.media, state.dates] = await Promise.all([
           api.list("wishes"), api.listPhotos(), api.list("media"), api.list("important_dates"),
         ]);
@@ -1087,6 +1142,7 @@
       )
     ));
     $("#photo-empty").hidden = state.photos.length > 0;
+    renderBoard();
   }
 
   $("#photo-file").addEventListener("change", (e) => {

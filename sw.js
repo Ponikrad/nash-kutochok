@@ -1,6 +1,6 @@
 // Service worker: дозволяє встановити сайт на телефон і відкривати його без інтернету (останню збережену версію).
 // Спершу завжди бере свіжу версію з мережі, тож оновлення на GitHub підхоплюються одразу.
-const CACHE = "kutochok-v5";
+const CACHE = "kutochok-v6";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "config.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/badge-96.png",

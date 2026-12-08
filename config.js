@@ -19,7 +19,7 @@ window.APP_CONFIG = {
   VAPID_PUBLIC_KEY: "BAK4GI68qEaZ9RUzi6hQAdCSYRe8z6KLqlJ8Q1hPW82eM0wDaHI6Yq_FmuPGBKY7QNqJVM11_jVzh9UmgNfdVd4",
 
   // Дата, з якої ви разом (РРРР-ММ-ДД). Порожньо = лічильник днів не показується.
-  TOGETHER_SINCE: "",
+  TOGETHER_SINCE: "2026-11-16",
 
   SITE_TITLE: "Наш куточок",
 };

@@ -614,8 +614,28 @@
 
   function allDates() {
     const list = [...state.dates];
-    if (cfg.TOGETHER_SINCE) list.push({ id: "together", title: "Наша річниця", date: cfg.TOGETHER_SINCE, kind: "anniversary", yearly: true, virtual: true });
+    const since = cfg.TOGETHER_SINCE;
+    if (since) {
+      const md = since.slice(5);
+      const dup = state.dates.some((d) => d.yearly && d.date.slice(5) === md);
+      if (!dup) list.push({ id: "together", title: "Наша річниця", date: since, kind: "anniversary", yearly: true, virtual: true });
+      const m = nextMonthiversary(since);
+      if (m) list.push({ id: "month", title: `${m.n} ${plural(m.n, "місяць", "місяці", "місяців")} разом`, date: m.day, kind: "anniversary", yearly: false, virtual: true });
+    }
     return list;
+  }
+
+  // Найближчий «місяць разом» — тільки в перший рік
+  function nextMonthiversary(since) {
+    const [sy, sm, sd] = splitYmd(since);
+    const t = today();
+    for (let n = 1; n < 12; n++) {
+      const y = sy + Math.floor((sm - 1 + n) / 12), m = ((sm - 1 + n) % 12) + 1;
+      const last = new Date(y, m, 0).getDate();
+      const day = `${y}-${pad(m)}-${pad(Math.min(sd, last))}`;
+      if (day >= t) return { n, day };
+    }
+    return null;
   }
   function nextOcc(d, from = today()) {
     if (!d.yearly) return d.date;
@@ -873,6 +893,7 @@
       section("👤 Моє ім'я", el("p", { class: "muted small" }, "Так тебе підписуватиме на хотілках, фото й фільмах (і на вже доданих теж)."),
         el("div", { class: "inline-form" }, nameInput, saveName)),
       section("📱 Застосунок на телефоні", install),
+      section("🌙 Тема", el("p", { class: "muted small" }, "«Авто» вмикає вечірню тему з 20:00 до 7:00. Діє на цьому пристрої."), themeSwitch()),
       section("🔔 Сповіщення", el("button", { type: "button", class: "btn btn-soft btn-sm", onclick: openNotifyModal }, "Налаштувати сповіщення")),
       section("🔒 Пароль", el("div", { class: "inline-form" }, pass, savePass)),
       el("div", { class: "modal-actions" },
@@ -881,6 +902,31 @@
     );
   }
   $("#settings-btn").addEventListener("click", openSettings);
+
+  // =====================================================
+  // ВЕЧІРНЯ ТЕМА
+  // =====================================================
+  const getThemeMode = () => { try { return localStorage.getItem("theme") || "auto"; } catch { return "auto"; } };
+  function applyTheme() {
+    const m = getThemeMode(), h = new Date().getHours();
+    const dark = m === "dark" || (m === "auto" && (h >= 20 || h < 7));
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#18110d" : "#f1e6d8");
+  }
+  function themeSwitch() {
+    const wrap = el("div", { class: "seg theme-seg" });
+    const opts = [["auto", "Авто"], ["light", "Світла"], ["dark", "Вечірня"]];
+    const draw = () => wrap.replaceChildren(...opts.map(([v, label]) =>
+      el("button", { type: "button", class: getThemeMode() === v ? "active" : "", onclick: () => {
+        try { localStorage.setItem("theme", v); } catch {}
+        applyTheme(); draw();
+      } }, label)));
+    draw();
+    return wrap;
+  }
+  applyTheme();
+  setInterval(applyTheme, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyTheme(); renderBoard(); } });
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});

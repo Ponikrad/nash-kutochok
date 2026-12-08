@@ -439,6 +439,54 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fade { from { opacity: 0; } }
 
+/* ============================================================
+   ВЕЧІРНЯ ТЕМА — «вечірня кава»
+   ============================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #18110d;
+  --paper: #241a14;
+  --foam: #32251d;
+  --line: #423228;
+  --latte: #c9a27a;
+  --roast: #d2ad84;
+  --espresso: #f1e4d2;
+  --muted: #a8927f;
+  --sage: #9aa874;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 10px 28px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] body { transition: background .4s; }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #8a7463; }
+html[data-theme="dark"] .board {
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgba(255, 220, 180, .06), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(201, 162, 122, .12), transparent 60%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.012) 0 2px, transparent 2px 5px),
+    #0e0907;
+  box-shadow: inset 0 0 0 6px #2b1e17, inset 0 0 0 7px rgba(201, 162, 122, .35), var(--shadow);
+}
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .add-btn,
+html[data-theme="dark"] .chip.active,
+html[data-theme="dark"] .avatar,
+html[data-theme="dark"] .board-dice,
+html[data-theme="dark"] .tab.active { color: #1a120e; }
+html[data-theme="dark"] .avatar.them { background: var(--sage); }
+html[data-theme="dark"] .btn-primary:hover,
+html[data-theme="dark"] .add-btn:hover { background: var(--latte); }
+html[data-theme="dark"] .plan-badge { background: var(--latte); color: #1a120e; }
+html[data-theme="dark"] .plan-badge.overdue { background: transparent; color: var(--roast); }
+html[data-theme="dark"] .cal-cell.sel { background: var(--latte); color: #1a120e; }
+html[data-theme="dark"] .cal-cell.past { color: #6f5c4e; }
+html[data-theme="dark"] .toast { background: var(--espresso); color: #1a120e; }
+html[data-theme="dark"] .random-card { background: #0e0907; }
+html[data-theme="dark"] .wish.done .wish-tile { background: #2c3022; }
+html[data-theme="dark"] .thumbs img { border-color: #3a2b22; }
+html[data-theme="dark"] .qr svg path { fill: #1a120e; }
+html[data-theme="dark"] .modal { background: rgba(0, 0, 0, .6); }
+.theme-seg { justify-self: start; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .steam path { opacity: .6; stroke-dasharray: none; }
@@ -464,6 +512,8 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
   }
   .tab svg { width: 23px; height: 23px; }
   .tab.active { background: transparent; color: var(--espresso); }
+  html[data-theme="dark"] .tabs { background: rgba(30, 22, 17, .96); }
+  html[data-theme="dark"] .tab.active { color: var(--espresso); }
   .tab.active svg { fill: var(--latte); stroke: var(--espresso); }
 
   main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }

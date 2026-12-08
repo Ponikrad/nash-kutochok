@@ -929,7 +929,18 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyTheme(); renderBoard(); } });
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    // Коли з'являється нова версія сайту — один раз перезавантажитись, щоб її показати
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+      })
+      .catch(() => {});
   }
 
   // Відкрити вкладку з адреси (#calendar, #wishes…), напр. після натискання на сповіщення

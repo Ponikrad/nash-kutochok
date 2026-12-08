@@ -1,6 +1,6 @@
 // Service worker: дозволяє встановити сайт на телефон і відкривати його без інтернету (останню збережену версію).
 // Спершу завжди бере свіжу версію з мережі, тож оновлення на GitHub підхоплюються одразу.
-const CACHE = "kutochok-v7";
+const CACHE = "kutochok-v8";
 const SHELL = [
   "./", "index.html", "style.css", "app.js", "config.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/badge-96.png",
@@ -22,7 +22,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // Supabase і шрифти не чіпаємо
   e.respondWith(
-    fetch(e.request)
+    // no-cache: браузер щоразу питає GitHub, чи файл змінився (дешевий запит 304), тож оновлення видно одразу
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));

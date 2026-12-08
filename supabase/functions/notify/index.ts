@@ -1,7 +1,5 @@
 // Supabase Edge Function «notify»: надсилає push-сповіщення.
 //   morning — зранку: важливі дати (сьогодні / завтра / за тиждень) і плани на сьогодні-завтра
-//   evening — увечері: нагадування про питання дня тим, хто ще не відповів
-//   answer  — хтось відповів на питання дня → сповіщення другій половинці
 //   wish    — хтось додав хотілку → сповіщення другій половинці
 //   test    — тестове сповіщення собі (викликається з сайту, кнопка в налаштуваннях 🔔)
 //
@@ -115,31 +113,6 @@ async function morning() {
   });
 }
 
-async function evening() {
-  const { data } = await db.from("answers").select("login").eq("day", todayStr());
-  const answered = new Set((data ?? []).map((a) => a.login));
-  return send((await allSubs()).filter((s) => wants(s, "question") && !answered.has(s.login)), {
-    title: "💬 Питання дня", body: "Ще чекає на твою відповідь", tag: "question", url: "./#questions",
-  });
-}
-
-async function answer(login: string, name: string) {
-  const { data } = await db.from("answers").select("login").eq("day", todayStr());
-  const answered = new Set((data ?? []).map((a) => a.login));
-  const subs = (await allSubs()).filter((s) => wants(s, "partner") && s.login !== login);
-  let sent = 0;
-  for (const s of subs) {
-    sent += await send([s], {
-      title: `${name} 🤫`,
-      body: answered.has(s.login)
-        ? "Є відповідь на питання дня. Тепер видно обидві 👀"
-        : "Є відповідь на питання дня. Відповідай, щоб побачити!",
-      tag: "answer", url: "./#questions",
-    });
-  }
-  return sent;
-}
-
 async function wish(login: string, name: string, title: string) {
   return send((await allSubs()).filter((s) => wants(s, "partner") && s.login !== login), {
     title: `${name}: нова хотілка ✨`, body: title, tag: "wish", url: "./#wishes",
@@ -171,8 +144,6 @@ Deno.serve(async (req) => {
 
     switch (body.type) {
       case "morning": return json({ sent: await morning() });
-      case "evening": return json({ sent: await evening() });
-      case "answer":  return json({ sent: await answer(body.login, body.name ?? body.login) });
       case "wish":    return json({ sent: await wish(body.login, body.name ?? body.login, body.title ?? "") });
       default:        return json({ error: "unknown type" }, 400);
     }

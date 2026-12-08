@@ -96,12 +96,15 @@
     async listPhotos() { return this.list("photos"); },
     async addPhoto(file, meta) { const url = await blobToDataUrl(await resizeImage(file, 900, 0.8)); return this.insert("photos", { url, ...meta }); },
     async deletePhoto(p) { return this.remove("photos", p.id); },
-    async listAnswers(me) {
-      const all = local.get("answers");
-      const mine = new Set(all.filter((a) => a.login === me).map((a) => a.day));
-      return all.filter((a) => a.login === me || mine.has(a.day)).sort((a, b) => b.day.localeCompare(a.day));
+    async updateProfile(name, oldName) {
+      const u = await this.currentUser();
+      u.user_metadata = { ...(u.user_metadata || {}), display_name: name };
+      sessionStorage.setItem("demo_user", JSON.stringify(u));
+      for (const t of ["wishes", "photos", "media", "important_dates"])
+        local.set(t, local.get(t).map((x) => (x.author_name === oldName ? { ...x, author_name: name } : x)));
+      return u;
     },
-    async whoAnswered(day) { return [...new Set(local.get("answers").filter((a) => a.day === day).map((a) => a.login))]; },
+    async changePassword() { throw new Error("у демо-режимі пароля немає"); },
   };
 
   // ---------- data layer: Supabase ----------
@@ -134,9 +137,15 @@
       must(await sb.storage.from("photos").remove([p.path]));
       await this.remove("photos", p.id);
     },
-    // RLS у базі сама ховає чужі відповіді, поки ти не відповів сам
-    async listAnswers() { return must(await sb.from("answers").select("*").order("day", { ascending: false }).limit(500)); },
-    async whoAnswered(day) { return (must(await sb.rpc("who_answered", { d: day })) || []).map((r) => r.login); },
+    // профіль
+    async updateProfile(name) {
+      const { user } = must(await sb.auth.updateUser({ data: { display_name: name } }));
+      // оновити підпис і на вже доданих записах
+      for (const t of ["wishes", "photos", "media", "important_dates"])
+        must(await sb.from(t).update({ author_name: name }).eq("created_by", user.id));
+      return user;
+    },
+    async changePassword(password) { must(await sb.auth.updateUser({ password })); },
     // push-сповіщення
     async savePush(sub, prefs) {
       const j = sub.toJSON();
@@ -156,13 +165,13 @@
   // ---------- state ----------
   const state = {
     user: null, me: "",
-    wishes: [], photos: [], media: [], dates: [], answers: [], whoAnswered: [],
+    wishes: [], photos: [], media: [], dates: [],
     status: "todo", cat: "all", newCat: "active",
     calMonth: firstOfMonth(new Date()), calSel: today(),
     mStatus: "want", mKind: "all", newKind: "movie",
     openPhoto: null,
   };
-  const author = () => displayName(state.user.email);
+  const author = () => (state.user.user_metadata && state.user.user_metadata.display_name) || displayName(state.user.email);
 
   // ---------- modal ----------
   function openModal(...children) {
@@ -203,7 +212,6 @@
     renderMedia();
     renderPhotos();
     renderInstallHint();
-    loadAnswers();
     openTabFromHash();
   }
 
@@ -240,7 +248,6 @@
     t.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
       document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== "tab-" + t.dataset.tab));
-      if (t.dataset.tab === "questions") loadAnswers();
       window.scrollTo({ top: 0 });
     })
   );
@@ -678,109 +685,50 @@
   }
 
   // =====================================================
-  // ПИТАННЯ ДНЯ
-  // =====================================================
-  const QUESTIONS = window.QUESTIONS && window.QUESTIONS.length ? window.QUESTIONS : ["Що тебе сьогодні порадувало?"];
-  const questionFor = (day) => {
-    const n = Math.round((parseYmd(day) - parseYmd("2026-01-01")) / 86400000);
-    return QUESTIONS[((n % QUESTIONS.length) + QUESTIONS.length) % QUESTIONS.length];
-  };
-  const partnerName = () => {
-    const other = Object.keys(cfg.NAMES || {}).find((k) => k !== state.me);
-    return other ? displayName(other) : "друга половинка";
-  };
-
-  async function loadAnswers() {
-    if (!state.user) return;
-    try {
-      [state.answers, state.whoAnswered] = await Promise.all([api.listAnswers(state.me), api.whoAnswered(today())]);
-    } catch (e) { toast("Помилка (питання): " + e.message); }
-    renderQuestion();
-  }
-
-  function bubble(a) {
-    const mine = a.login === state.me;
-    return el("div", { class: "bubble" + (mine ? " mine" : "") },
-      el("div", { class: "bubble-name" }, mine ? "Я" : a.author_name || displayName(a.login)),
-      el("div", { class: "bubble-text" }, a.answer));
-  }
-
-  function renderQuestion() {
-    const t = today();
-    const q = questionFor(t);
-    $("#q-date").textContent = "Питання дня · " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }).format(new Date());
-    $("#q-text").textContent = q;
-    const todays = state.answers.filter((a) => a.day === t);
-    const mine = todays.find((a) => a.login === state.me);
-    const partnerDone = state.whoAnswered.some((l) => l !== state.me);
-    const box = $("#q-body");
-
-    if (!mine) {
-      const ta = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Твоя відповідь…" });
-      const btn = el("button", { class: "btn btn-primary", type: "button" }, "Відповісти");
-      btn.addEventListener("click", async () => {
-        const text = ta.value.trim();
-        if (!text) return;
-        btn.disabled = true;
-        try {
-          await api.insert("answers", { day: t, question: q, answer: text, login: state.me, author_name: author() });
-          await loadAnswers();
-          toast("Відповідь збережено 🤎");
-        } catch (e) { toast("Не вдалося: " + e.message); btn.disabled = false; }
-      });
-      box.replaceChildren(
-        el("p", { class: "q-status" }, partnerDone
-          ? `🤫 ${partnerName()} уже відповів(ла). Відповідай, щоб побачити відповідь!`
-          : "Ще ніхто не відповів. Відповідь іншого відкриється, коли відповісте обоє."),
-        ta, btn);
-    } else {
-      const partner = todays.find((a) => a.login !== state.me);
-      box.replaceChildren(el("div", { class: "bubbles" },
-        bubble(mine),
-        partner ? bubble(partner) : el("p", { class: "q-status" }, `⏳ Чекаємо відповідь від: ${partnerName()}`)));
-    }
-
-    const past = {};
-    state.answers.filter((a) => a.day !== t).forEach((a) => (past[a.day] ||= []).push(a));
-    const days = Object.keys(past).sort().reverse();
-    $("#q-archive").replaceChildren(...days.map((d) =>
-      el("li", { class: "q-past" },
-        el("div", { class: "muted small" }, fmtDate(d)),
-        el("div", { class: "q-past-text" }, past[d][0].question),
-        el("div", { class: "bubbles" }, past[d].sort((a) => (a.login === state.me ? -1 : 1)).map(bubble)))
-    ));
-    $("#q-archive-box").hidden = days.length === 0;
-  }
-
-  // =====================================================
   // ВСТАНОВЛЕННЯ НА ТЕЛЕФОН
   // =====================================================
   let installPrompt = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; renderInstallHint(); });
-  window.addEventListener("appinstalled", () => { $("#install-hint").hidden = true; });
+  window.addEventListener("appinstalled", () => { installPrompt = null; $("#install-hint").hidden = true; });
 
+  const ua = navigator.userAgent;
+  const isIOSDevice = () => /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = () => /android/i.test(ua);
+  const isMobile = () => isIOSDevice() || isAndroid();
+  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  function installInstructions() {
+    if (isIOSDevice()) {
+      return /crios|fxios|edgios/i.test(ua)
+        ? "Відкрий сайт у Safari, натисни «Поділитися» (квадрат зі стрілкою), а потім «На початковий екран»."
+        : "Натисни «Поділитися» (квадрат зі стрілкою внизу), прокрути й вибери «На початковий екран».";
+    }
+    if (isAndroid()) return "У Chrome натисни меню ⋮ (вгорі праворуч) і вибери «Додати на головний екран» або «Встановити застосунок».";
+    return "Відкрий цей сайт на телефоні: просто відскануй QR-код камерою.";
+  }
+
+  async function promptInstall() {
+    if (!installPrompt) return false;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    $("#install-hint").hidden = true;
+    return true;
+  }
+
+  // Плашка зверху — тільки на телефоні і тільки поки сайт не встановлено
   function renderInstallHint() {
     const box = $("#install-hint");
     let dismissed = false;
     try { dismissed = localStorage.getItem("install_dismissed") === "1"; } catch {}
-    const ua = navigator.userAgent;
-    const isIOS = /iphone|ipad|ipod/i.test(ua);
-    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-    if (!state.user || standalone || dismissed || (!isIOS && !installPrompt)) { box.hidden = true; return; }
+    if (!state.user || !isMobile() || isStandalone() || dismissed) { box.hidden = true; return; }
     box.replaceChildren(...[
       el("div", { class: "install-ic" }, el("img", { src: "icons/icon-192.png", alt: "" })),
       el("div", { class: "wish-body" },
         el("b", {}, "Додай «Куточок» на екран телефону"),
-        el("div", { class: "small muted" }, isIOS
-          ? "У Safari натисни «Поділитися» (квадрат зі стрілкою), а потім «На початковий екран»"
-          : "Він відкриватиметься як звичайний застосунок")),
-      !isIOS && el("button", { class: "btn btn-primary btn-sm", onclick: async () => {
-        installPrompt.prompt();
-        await installPrompt.userChoice;
-        installPrompt = null;
-        box.hidden = true;
-      } }, "Встановити"),
-      el("button", { class: "icon-btn", title: "Сховати", onclick: () => {
+        el("div", { class: "small muted" }, installPrompt ? "Він відкриватиметься як звичайний застосунок" : installInstructions())),
+      installPrompt && el("button", { class: "btn btn-primary btn-sm", onclick: promptInstall }, "Встановити"),
+      el("button", { class: "icon-btn", title: "Сховати (можна знайти в ⚙️)", onclick: () => {
         try { localStorage.setItem("install_dismissed", "1"); } catch {}
         box.hidden = true;
       } }, "✕"),
@@ -788,11 +736,94 @@
     box.hidden = false;
   }
 
+  // QR-код з адресою сайту (для комп'ютера) — бібліотека вантажиться тільки коли треба
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+      sc.onload = res; sc.onerror = rej;
+      document.head.append(sc);
+    });
+  }
+  function qrBox() {
+    const box = el("div", { class: "qr" });
+    const url = location.href.split("#")[0];
+    loadQr().then(() => {
+      const q = window.qrcode(0, "M");
+      q.addData(url); q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      box.append(el("div", { class: "muted small" }, url.replace(/^https?:\/\//, "")));
+    }).catch(() => box.append(el("div", { class: "muted small" }, url)));
+    return box;
+  }
+
+  // =====================================================
+  // НАЛАШТУВАННЯ ⚙️
+  // =====================================================
+  function section(title, ...children) {
+    return el("div", { class: "set-section" }, el("h3", {}, title), ...children);
+  }
+
+  function openSettings() {
+    // Профіль
+    const nameInput = el("input", { value: author(), maxlength: 40, placeholder: "Як тебе підписувати" });
+    const saveName = el("button", { type: "button", class: "btn btn-soft btn-sm" }, "Зберегти");
+    saveName.addEventListener("click", async () => {
+      const name = nameInput.value.trim();
+      const old = author();
+      if (!name || name === old) return;
+      saveName.disabled = true;
+      try {
+        state.user = await api.updateProfile(name, old);
+        $("#user-name").textContent = "🤎 " + author();
+        [state.wishes, state.photos, state.media, state.dates] = await Promise.all([
+          api.list("wishes"), api.listPhotos(), api.list("media"), api.list("important_dates"),
+        ]);
+        renderWishesAll(); renderMedia(); renderPhotos();
+        toast("Ім'я змінено 🤎");
+      } catch (e) { toast("Не вдалося: " + e.message); }
+      saveName.disabled = false;
+    });
+
+    // Встановлення
+    let install;
+    if (isStandalone()) install = el("p", { class: "muted small" }, "✅ Ти вже користуєшся встановленим застосунком.");
+    else if (installPrompt) install = el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: async () => { await promptInstall(); closeModal(); } }, "📱 Встановити застосунок");
+    else install = el("div", { class: "install-steps" },
+      el("p", { class: "muted small" }, installInstructions()),
+      !isMobile() && qrBox());
+
+    // Пароль
+    const pass = el("input", { type: "password", placeholder: "Новий пароль (мін. 6 символів)", autocomplete: "new-password", minlength: 6 });
+    const savePass = el("button", { type: "button", class: "btn btn-soft btn-sm" }, "Змінити");
+    savePass.addEventListener("click", async () => {
+      if (pass.value.length < 6) return toast("Пароль має бути щонайменше 6 символів");
+      savePass.disabled = true;
+      try { await api.changePassword(pass.value); pass.value = ""; toast("Пароль змінено 🔒"); }
+      catch (e) { toast("Не вдалося: " + e.message); }
+      savePass.disabled = false;
+    });
+
+    openModal(
+      el("h2", {}, "Налаштування ⚙️"),
+      section("👤 Моє ім'я", el("p", { class: "muted small" }, "Так тебе підписуватиме на хотілках, фото й фільмах (і на вже доданих теж)."),
+        el("div", { class: "inline-form" }, nameInput, saveName)),
+      section("📱 Застосунок на телефоні", install),
+      section("🔔 Сповіщення", el("button", { type: "button", class: "btn btn-soft btn-sm", onclick: openNotifyModal }, "Налаштувати сповіщення")),
+      section("🔒 Пароль", el("div", { class: "inline-form" }, pass, savePass)),
+      el("div", { class: "modal-actions" },
+        el("button", { type: "button", class: "btn btn-ghost", onclick: async () => { closeModal(); await api.signOut(); state.user = null; showLogin(); } }, "Вийти з акаунта"),
+        el("button", { type: "button", class: "btn btn-primary", onclick: closeModal }, "Готово"))
+    );
+  }
+  $("#settings-btn").addEventListener("click", openSettings);
+
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
-  // Відкрити вкладку з адреси (#questions, #calendar…), напр. після натискання на сповіщення
+  // Відкрити вкладку з адреси (#calendar, #wishes…), напр. після натискання на сповіщення
   function openTabFromHash() {
     const t = document.querySelector(`.tab[data-tab="${location.hash.slice(1)}"]`);
     if (t && state.user) t.click();
@@ -804,16 +835,13 @@
   // =====================================================
   const PUSH_PREFS = [
     { key: "reminders", label: "Важливі дати й плани", hint: "зранку: що сьогодні, завтра і через тиждень" },
-    { key: "partner",   label: "Новини від другої половинки", hint: "нова хотілка або відповідь на питання дня" },
-    { key: "question",  label: "Нагадування про питання дня", hint: "увечері, якщо ще не відповів(ла)" },
+    { key: "partner",   label: "Новини від другої половинки", hint: "коли додано нову хотілку" },
   ];
-  const defaultPrefs = () => ({ reminders: true, partner: true, question: true });
+  const defaultPrefs = () => ({ reminders: true, partner: true });
   const b64ToUint8 = (b64) => {
     const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
     return Uint8Array.from(raw, (c) => c.charCodeAt(0));
   };
-  const isIOSDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   async function openNotifyModal() {
     const head = el("h2", {}, "Сповіщення 🔔");
@@ -849,7 +877,7 @@
         } catch (e) { toast("Не вдалося: " + e.message); on.disabled = false; }
       });
       return openModal(head,
-        el("p", { class: "muted" }, "Нагадаю про дні народження, річниці й плани, а ще повідомлю, коли друга половинка додасть хотілку чи відповість на питання дня."),
+        el("p", { class: "muted" }, "Нагадаю про дні народження, річниці й плани, а ще повідомлю, коли друга половинка додасть нову хотілку."),
         el("div", { class: "modal-actions" }, closeBtn(), on));
     }
 

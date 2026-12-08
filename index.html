@@ -50,6 +50,7 @@
       <div class="user-box">
         <span id="user-name" class="user-name"></span>
         <button id="notify-btn" class="icon-btn" title="Сповіщення" aria-label="Сповіщення">🔔</button>
+        <button id="settings-btn" class="icon-btn" title="Налаштування" aria-label="Налаштування">⚙️</button>
         <button id="logout" class="btn btn-ghost btn-sm">Вийти</button>
       </div>
     </header>
@@ -57,7 +58,6 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="wishes" role="tab"><span class="tab-ic">📝</span><span>Хотілки</span></button>
       <button class="tab" data-tab="calendar" role="tab"><span class="tab-ic">📅</span><span>Календар</span></button>
-      <button class="tab" data-tab="questions" role="tab"><span class="tab-ic">💬</span><span>Питання</span></button>
       <button class="tab" data-tab="media" role="tab"><span class="tab-ic">🎬</span><span>Кіно</span></button>
       <button class="tab" data-tab="photos" role="tab"><span class="tab-ic">📷</span><span>Фото</span></button>
     </nav>
@@ -129,19 +129,6 @@
           </div>
           <ul id="dates-list" class="wish-list"></ul>
           <p id="dates-empty" class="muted small">Дні народження, річниці, свята. Вони щороку з'являтимуться в календарі, а за тиждень до дати зверху з'явиться нагадування.</p>
-        </div>
-      </section>
-
-      <!-- Питання дня -->
-      <section id="tab-questions" class="panel" hidden>
-        <div class="card q-card">
-          <div id="q-date" class="muted small"></div>
-          <div id="q-text" class="q-text"></div>
-          <div id="q-body" class="q-body"></div>
-        </div>
-        <div id="q-archive-box" class="q-archive" hidden>
-          <h3>Попередні питання</h3>
-          <ul id="q-archive" class="wish-list"></ul>
         </div>
       </section>
 
@@ -223,7 +210,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="questions.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

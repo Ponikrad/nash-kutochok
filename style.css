@@ -284,28 +284,19 @@ select {
 .check-row { display: flex; align-items: center; gap: .5rem; font-weight: 600; color: var(--coffee); cursor: pointer; }
 .check-row input { width: 1.15rem; height: 1.15rem; accent-color: var(--coffee); }
 
-/* Питання дня */
-.q-card { display: grid; gap: .7rem; background: var(--beige); }
-.q-text { font-family: "Fraunces", serif; font-size: 1.45rem; line-height: 1.25; font-weight: 700; }
-.q-body { display: grid; gap: .6rem; }
-.q-body textarea { background: var(--cream); }
-.q-status { margin: 0; color: var(--coffee); font-size: .92rem; }
-.bubbles { display: grid; gap: .5rem; }
-.bubble { max-width: 85%; justify-self: start; background: var(--cream); padding: .6rem .9rem; border-radius: 16px 16px 16px 4px; }
-.bubble.mine { justify-self: end; background: var(--latte); color: var(--espresso); border-radius: 16px 16px 4px 16px; }
-.bubble-name { font-size: .75rem; font-weight: 700; color: var(--coffee); margin-bottom: .1rem; }
-.bubble-text { white-space: pre-wrap; word-break: break-word; }
-.q-archive { margin-top: 1.4rem; }
-.q-archive h3 { font-family: "Fraunces", serif; margin: 0 0 .6rem; font-size: 1.1rem; }
-.q-past { list-style: none; background: var(--beige); border-radius: 14px; padding: .9rem; display: grid; gap: .5rem; }
-.q-past-text { font-weight: 700; }
-
-.pref { align-items: flex-start; padding: .55rem .7rem; background: var(--beige); border-radius: 12px; }
-.pref input { margin-top: .15rem; flex-shrink: 0; }
-.pref-hint { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); }
-#notify-btn { flex-shrink: 0; }
+/* Налаштування */
+.set-section { display: grid; gap: .45rem; padding: .8rem 0; border-top: 1.5px dashed var(--sand); }
+.set-section h3 { margin: 0; font-size: 1rem; font-family: "Fraunces", serif; }
+.set-section p { margin: 0; }
+.inline-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: center; }
+.install-steps { display: grid; gap: .6rem; justify-items: center; text-align: center; }
+.qr { display: grid; gap: .3rem; justify-items: center; }
+.qr svg { width: 170px; height: 170px; background: #fff; border-radius: 12px; padding: 4px; }
+.qr svg path { fill: var(--espresso); }
+#settings-btn { flex-shrink: 0; }
 
 @media (max-width: 560px) {
+  #logout { display: none; }
   /* На телефоні вкладки стають нижньою панеллю, як у застосунку */
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-width: none; margin: 0; gap: 0;

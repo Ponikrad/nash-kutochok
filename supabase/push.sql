@@ -29,17 +29,6 @@ begin
 end $$;
 revoke all on function public.call_notify(jsonb) from public, anon, authenticated;
 
--- Хтось відповів на питання дня → сповістити другу половинку
-create or replace function public.notify_on_answer() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  perform public.call_notify(jsonb_build_object('type', 'answer', 'login', new.login, 'name', coalesce(new.author_name, new.login)));
-  return new;
-end $$;
-drop trigger if exists answers_notify on public.answers;
-create trigger answers_notify after insert on public.answers
-  for each row execute function public.notify_on_answer();
-
 -- Хтось додав хотілку → сповістити другу половинку
 create or replace function public.notify_on_wish() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -53,7 +42,5 @@ drop trigger if exists wishes_notify on public.wishes;
 create trigger wishes_notify after insert on public.wishes
   for each row execute function public.notify_on_wish();
 
--- Розклад (час в UTC): 7:00 UTC = 8:00 взимку / 9:00 влітку за Варшавою,
--- 19:00 UTC = 20:00 взимку / 21:00 влітку.
+-- Розклад (час в UTC): 7:00 UTC = 8:00 взимку / 9:00 влітку за Варшавою.
 select cron.schedule('kutochok-morning', '0 7 * * *',  $$select public.call_notify('{"type":"morning"}'::jsonb)$$);
-select cron.schedule('kutochok-evening', '0 19 * * *', $$select public.call_notify('{"type":"evening"}'::jsonb)$$);

@@ -2,17 +2,17 @@
 window.APP_CONFIG = {
   // Supabase → Project Settings → API. Поки порожньо, сайт працює в ДЕМО-режимі
   // (дані зберігаються тільки в цьому браузері; підходить, щоб подивитися, як усе виглядає).
-  SUPABASE_URL: "",
+  SUPABASE_URL: "https://ceqvqlselmipenermqqp.supabase.co",
   SUPABASE_ANON_KEY: "",
 
   // Логін "arek" перетворюється на email "arek@example.com".
   // Користувачів з такими email створюєш у Supabase → Authentication → Users.
-  LOGIN_DOMAIN: "example.com",
+  LOGIN_DOMAIN: "kutochok.com",
 
   // Як підписувати, хто що додав (ключ = логін)
   NAMES: {
     arek: "Арек",
-    // kohana: "Ім'я дівчини",
+    lina: "Ліна",
   },
 
   // Публічний VAPID-ключ для push-сповіщень (див. README, розділ «Сповіщення»)

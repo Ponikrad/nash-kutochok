@@ -1,0 +1,1114 @@
+(() => {
+  "use strict";
+
+  const cfg = window.APP_CONFIG || {};
+  const DEMO = !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY;
+  const sb = DEMO ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+  const CATEGORIES = [
+    { id: "active",  label: "Активності", icon: "🎾" },
+    { id: "food",    label: "Їжа",        icon: "🍜" },
+    { id: "trips",   label: "Поїздки",    icon: "🧳" },
+    { id: "culture", label: "Культура",   icon: "🎭" },
+    { id: "home",    label: "Вдома",      icon: "🕯️" },
+    { id: "other",   label: "Інше",       icon: "✨" },
+  ];
+  const catById = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+
+  // ---------- helpers ----------
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, props = {}, ...children) => {
+    const n = document.createElement(tag);
+    Object.entries(props).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === false) return;
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    });
+    children.flat().forEach((c) => c != null && c !== false && n.append(c.nodeType ? c : String(c)));
+    return n;
+  };
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseYmd = (s) => new Date(s + "T00:00:00");
+  const firstOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
+  const today = () => ymd(new Date());
+  const fmtDate = (d) =>
+    d ? new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d)) : "";
+  const fmtDay = (s) =>
+    new Intl.DateTimeFormat("uk-UA", { weekday: "short", day: "numeric", month: "short" }).format(parseYmd(s));
+  const toEmail = (login) => (login.includes("@") ? login.trim() : `${login.trim().toLowerCase()}@${cfg.LOGIN_DOMAIN}`);
+  const loginOf = (s = "") => s.split("@")[0];
+  const displayName = (s = "") => (cfg.NAMES && cfg.NAMES[loginOf(s)]) || loginOf(s);
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2));
+  const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  }
+
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+
+  function resizeImage(file, max, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error("resize"))), "image/jpeg", quality);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`Не вдалося відкрити «${file.name}»`)); };
+      img.src = url;
+    });
+  }
+  const blobToDataUrl = (b) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+
+  // ---------- data layer: demo (localStorage) ----------
+  const local = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { throw new Error("Браузер не має місця для демо-даних"); } },
+  };
+  const byNewest = (a, b) => b.created_at.localeCompare(a.created_at);
+
+  const demoApi = {
+    async signIn(login) { const u = { email: toEmail(login) }; sessionStorage.setItem("demo_user", JSON.stringify(u)); return u; },
+    async signOut() { sessionStorage.removeItem("demo_user"); },
+    async currentUser() { try { return JSON.parse(sessionStorage.getItem("demo_user")); } catch { return null; } },
+    async list(t) { return local.get(t).sort(byNewest); },
+    async insert(t, row) { const all = local.get(t); const r = { id: uid(), created_at: new Date().toISOString(), ...row }; all.push(r); local.set(t, all); return r; },
+    async update(t, id, patch) { local.set(t, local.get(t).map((x) => (x.id === id ? { ...x, ...patch } : x))); },
+    async remove(t, id) { local.set(t, local.get(t).filter((x) => x.id !== id)); },
+    async listPhotos() { return this.list("photos"); },
+    async addPhoto(file, meta) { const url = await blobToDataUrl(await resizeImage(file, 900, 0.8)); return this.insert("photos", { url, ...meta }); },
+    async deletePhoto(p) { return this.remove("photos", p.id); },
+    async listAnswers(me) {
+      const all = local.get("answers");
+      const mine = new Set(all.filter((a) => a.login === me).map((a) => a.day));
+      return all.filter((a) => a.login === me || mine.has(a.day)).sort((a, b) => b.day.localeCompare(a.day));
+    },
+    async whoAnswered(day) { return [...new Set(local.get("answers").filter((a) => a.day === day).map((a) => a.login))]; },
+  };
+
+  // ---------- data layer: Supabase ----------
+  const must = ({ data, error }) => { if (error) throw error; return data; };
+  const SIGN_TTL = 60 * 60 * 6;
+  const sbApi = {
+    async signIn(login, password) { return must(await sb.auth.signInWithPassword({ email: toEmail(login), password })).user; },
+    async signOut() { await sb.auth.signOut(); },
+    async currentUser() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
+    async list(t) { return must(await sb.from(t).select("*").order("created_at", { ascending: false })); },
+    async insert(t, row) { return must(await sb.from(t).insert(row).select().single()); },
+    async update(t, id, patch) { must(await sb.from(t).update(patch).eq("id", id)); },
+    async remove(t, id) { must(await sb.from(t).delete().eq("id", id)); },
+    async listPhotos() {
+      const rows = await this.list("photos");
+      if (!rows.length) return rows;
+      const signed = must(await sb.storage.from("photos").createSignedUrls(rows.map((r) => r.path), SIGN_TTL));
+      const byPath = Object.fromEntries(signed.map((s) => [s.path, s.signedUrl]));
+      return rows.map((r) => ({ ...r, url: byPath[r.path] }));
+    },
+    async addPhoto(file, meta) {
+      const blob = await resizeImage(file, 1800, 0.85);
+      const path = `${new Date().getFullYear()}/${uid()}.jpg`;
+      must(await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" }));
+      const row = await this.insert("photos", { path, ...meta });
+      const { signedUrl } = must(await sb.storage.from("photos").createSignedUrl(path, SIGN_TTL));
+      return { ...row, url: signedUrl };
+    },
+    async deletePhoto(p) {
+      must(await sb.storage.from("photos").remove([p.path]));
+      await this.remove("photos", p.id);
+    },
+    // RLS у базі сама ховає чужі відповіді, поки ти не відповів сам
+    async listAnswers() { return must(await sb.from("answers").select("*").order("day", { ascending: false }).limit(500)); },
+    async whoAnswered(day) { return (must(await sb.rpc("who_answered", { d: day })) || []).map((r) => r.login); },
+    // push-сповіщення
+    async savePush(sub, prefs) {
+      const j = sub.toJSON();
+      must(await sb.from("push_subscriptions").upsert({
+        endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, login: state.me, prefs,
+        user_agent: navigator.userAgent.slice(0, 200),
+      }, { onConflict: "endpoint" }));
+    },
+    async getPush(endpoint) { return must(await sb.from("push_subscriptions").select("*").eq("endpoint", endpoint).maybeSingle()); },
+    async updatePushPrefs(endpoint, prefs) { must(await sb.from("push_subscriptions").update({ prefs }).eq("endpoint", endpoint)); },
+    async deletePush(endpoint) { must(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint)); },
+    async testPush() { const r = must(await sb.functions.invoke("notify", { body: { type: "test" } })); return (r && r.sent) || 0; },
+  };
+
+  const api = DEMO ? demoApi : sbApi;
+
+  // ---------- state ----------
+  const state = {
+    user: null, me: "",
+    wishes: [], photos: [], media: [], dates: [], answers: [], whoAnswered: [],
+    status: "todo", cat: "all", newCat: "active",
+    calMonth: firstOfMonth(new Date()), calSel: today(),
+    mStatus: "want", mKind: "all", newKind: "movie",
+    openPhoto: null,
+  };
+  const author = () => displayName(state.user.email);
+
+  // ---------- modal ----------
+  function openModal(...children) {
+    $("#modal-card").replaceChildren(...children.flat().filter(Boolean));
+    $("#modal").hidden = false;
+    const first = $("#modal-card").querySelector("textarea, input:not([type=file])");
+    if (first) first.focus();
+  }
+  const closeModal = () => { $("#modal").hidden = true; };
+  $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+
+  // ---------- auth ----------
+  document.querySelectorAll(".site-title").forEach((n) => (n.textContent = cfg.SITE_TITLE || "Наш куточок"));
+  document.title = cfg.SITE_TITLE || "Наш куточок";
+
+  function showLogin() {
+    $("#app").hidden = true;
+    $("#login-screen").hidden = false;
+    $("#demo-hint").hidden = !DEMO;
+    $("#login").focus();
+  }
+
+  async function showApp(user) {
+    state.user = user;
+    state.me = loginOf(user.email);
+    $("#login-screen").hidden = true;
+    $("#app").hidden = false;
+    $("#user-name").textContent = "🤎 " + author();
+    renderTogether();
+    const safe = (p, label) => p.catch((e) => { toast(`Помилка (${label}): ${e.message}`); return []; });
+    [state.wishes, state.photos, state.media, state.dates] = await Promise.all([
+      safe(api.list("wishes"), "хотілки"),
+      safe(api.listPhotos(), "фото"),
+      safe(api.list("media"), "кіно"),
+      safe(api.list("important_dates"), "дати"),
+    ]);
+    renderWishesAll();
+    renderMedia();
+    renderPhotos();
+    renderInstallHint();
+    loadAnswers();
+    openTabFromHash();
+  }
+
+  $("#login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("#login-form button");
+    const err = $("#login-error");
+    err.hidden = true;
+    btn.disabled = true;
+    try {
+      const user = await api.signIn($("#login").value, $("#password").value);
+      $("#password").value = "";
+      await showApp(user);
+    } catch (ex) {
+      err.textContent = /invalid/i.test(ex.message) ? "Невірний логін або пароль" : "Не вдалося увійти: " + ex.message;
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#logout").addEventListener("click", async () => { await api.signOut(); state.user = null; showLogin(); });
+
+  function renderTogether() {
+    const box = $("#together");
+    if (!cfg.TOGETHER_SINCE) { box.hidden = true; return; }
+    const days = Math.floor((Date.now() - parseYmd(cfg.TOGETHER_SINCE)) / 86400000);
+    box.textContent = `разом уже ${days} ${plural(days, "день", "дні", "днів")} 🤎`;
+    box.hidden = false;
+  }
+
+  // ---------- tabs ----------
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+      document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== "tab-" + t.dataset.tab));
+      if (t.dataset.tab === "questions") loadAnswers();
+      window.scrollTo({ top: 0 });
+    })
+  );
+
+  // =====================================================
+  // ХОТІЛКИ
+  // =====================================================
+  function renderCatChips() {
+    $("#wish-cats").replaceChildren(...CATEGORIES.map((c) =>
+      el("button", { type: "button", class: "chip" + (state.newCat === c.id ? " active" : ""), onclick: () => { state.newCat = c.id; renderCatChips(); } }, `${c.icon} ${c.label}`)
+    ));
+    const all = [{ id: "all", icon: "", label: "Усі категорії" }, ...CATEGORIES];
+    $("#cat-filter").replaceChildren(...all.map((c) =>
+      el("button", { type: "button", class: "chip" + (state.cat === c.id ? " active" : ""), onclick: () => { state.cat = c.id; renderCatChips(); renderWishes(); } }, `${c.icon} ${c.label}`.trim())
+    ));
+    $("#cal-cat").replaceChildren(...CATEGORIES.map((c) => el("option", { value: c.id }, `${c.icon} ${c.label}`)));
+  }
+
+  function renderWishesAll() { renderWishes(); renderCalendar(); renderBanner(); }
+
+  function renderWishes() {
+    const list = state.wishes.filter((w) =>
+      (state.status === "all" || (state.status === "done" ? w.done : !w.done)) &&
+      (state.cat === "all" || w.category === state.cat)
+    );
+    $("#wish-list").replaceChildren(...list.map(wishItem));
+    const empty = $("#wish-empty");
+    empty.hidden = list.length > 0;
+    empty.textContent = state.status === "done" ? "Ще нічого не викреслили, все попереду ✨" : "Список порожній. Що хочете зробити разом?";
+  }
+
+  function wishItem(w) {
+    const c = catById(w.category);
+    const memPhotos = state.photos.filter((p) => p.wish_id === w.id);
+    const meta = [c.label, w.author_name && `додав(ла) ${w.author_name}`, fmtDate(w.created_at)].filter(Boolean).join(" · ");
+    const overdue = !w.done && w.planned_for && w.planned_for < today();
+    return el("li", { class: "wish" + (w.done ? " done" : "") },
+      el("div", { class: "wish-icon" }, c.icon),
+      el("div", { class: "wish-body" },
+        el("div", { class: "wish-title" }, w.title),
+        w.planned_for && el("button", {
+          type: "button", class: "plan-badge" + (overdue ? " overdue" : ""),
+          title: "Відкрити в календарі", onclick: () => goToDay(w.planned_for),
+        }, `📅 ${fmtDay(w.planned_for)}`),
+        w.note && el("div", { class: "wish-note" }, w.note),
+        el("div", { class: "wish-meta" }, meta, w.done && w.done_at ? ` · ✓ зроблено ${fmtDate(w.done_at)}` : ""),
+        w.done && w.memory_text && el("blockquote", { class: "memory" }, w.memory_text),
+        memPhotos.length > 0 && el("div", { class: "thumbs" },
+          memPhotos.slice(0, 6).map((p) => el("img", { src: p.url, alt: "", loading: "lazy", onclick: () => openLightbox(p) }))
+        ),
+        w.done && !w.memory_text && !memPhotos.length &&
+          el("button", { type: "button", class: "link-btn", onclick: () => openMemoryModal(w) }, "+ додати спогад")
+      ),
+      el("div", { class: "wish-actions" },
+        w.done
+          ? el("button", { class: "icon-btn", title: "Спогад", onclick: () => openMemoryModal(w) }, "📝")
+          : el("button", { class: "icon-btn", title: "Запланувати", onclick: () => openPlanModal(w) }, "📅"),
+        el("button", { class: "icon-btn check" + (w.done ? " on" : ""), title: w.done ? "Повернути в «Хочемо»" : "Зроблено!", onclick: () => toggleWish(w) }, "✓"),
+        el("button", { class: "icon-btn", title: "Видалити", onclick: () => removeWish(w) }, "✕")
+      )
+    );
+  }
+
+  async function toggleWish(w) {
+    const patch = { done: !w.done, done_at: !w.done ? new Date().toISOString() : null };
+    try {
+      await api.update("wishes", w.id, patch);
+      Object.assign(w, patch);
+      renderWishesAll();
+      if (patch.done) openMemoryModal(w, true);
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  async function removeWish(w) {
+    if (!confirm(`Видалити «${w.title}»?`)) return;
+    try {
+      await api.remove("wishes", w.id);
+      state.wishes = state.wishes.filter((x) => x.id !== w.id);
+      renderWishesAll();
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  $("#wish-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("#wish-title").value.trim();
+    if (!title) return;
+    const btn = $("#wish-form button[type=submit]");
+    btn.disabled = true;
+    try {
+      const row = await api.insert("wishes", {
+        title, note: $("#wish-note").value.trim() || null, category: state.newCat, done: false, author_name: author(),
+      });
+      state.wishes.unshift(row);
+      $("#wish-title").value = "";
+      $("#wish-note").value = "";
+      if (state.status === "done") setStatus("todo");
+      renderWishesAll();
+      toast("Додано 🤎");
+    } catch (ex) { toast("Не вдалося додати: " + ex.message); }
+    finally { btn.disabled = false; }
+  });
+
+  function setStatus(f) {
+    state.status = f;
+    document.querySelectorAll("#status-filter button").forEach((b) => b.classList.toggle("active", b.dataset.f === f));
+  }
+  document.querySelectorAll("#status-filter button").forEach((b) =>
+    b.addEventListener("click", () => { setStatus(b.dataset.f); renderWishes(); })
+  );
+
+  function showRandom(box, pool, emptyText, render) {
+    if (!pool.length) box.replaceChildren(el("div", {}, emptyText));
+    else {
+      const x = pickRandom(pool);
+      box.replaceChildren(
+        el("div", { class: "muted small" }, "Доля вирішила:"),
+        el("div", { class: "big" }, render(x)),
+        el("button", { class: "btn btn-ghost btn-sm", onclick: () => (box.hidden = true) }, "Ок, сховати")
+      );
+    }
+    box.hidden = false;
+  }
+
+  $("#random-wish").addEventListener("click", () =>
+    showRandom($("#random-result"),
+      state.wishes.filter((w) => !w.done && (state.cat === "all" || w.category === state.cat)),
+      "Немає з чого вибирати, спершу додайте хотілку 🙂",
+      (w) => `${catById(w.category).icon} ${w.title}`)
+  );
+
+  // ---------- план і спогад ----------
+  function openPlanModal(w) {
+    const input = el("input", { type: "date", value: w.planned_for || (state.calSel >= today() ? state.calSel : today()) });
+    const setDate = async (v) => {
+      try {
+        await api.update("wishes", w.id, { planned_for: v });
+        w.planned_for = v;
+        closeModal();
+        renderWishesAll();
+        toast(v ? `Заплановано на ${fmtDay(v)} 📅` : "Дату прибрано");
+      } catch (e) { toast("Не вдалося: " + e.message); }
+    };
+    openModal(
+      el("h2", {}, "Коли йдемо? 📅"),
+      el("p", { class: "muted" }, `${catById(w.category).icon} ${w.title}`),
+      input,
+      el("div", { class: "modal-actions" },
+        w.planned_for && el("button", { type: "button", class: "btn btn-ghost", onclick: () => setDate(null) }, "Прибрати дату"),
+        el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"),
+        el("button", { type: "button", class: "btn btn-primary", onclick: () => input.value && setDate(input.value) }, "Зберегти")
+      )
+    );
+  }
+
+  function openMemoryModal(w, justDone = false) {
+    const ta = el("textarea", { rows: 4, maxlength: 2000, placeholder: "Що запам'яталось? Що було найкращим?" }, w.memory_text || "");
+    const file = el("input", { type: "file", accept: "image/*", multiple: true });
+    const label = el("span", {}, "📎 Додати фото");
+    file.addEventListener("change", () => (label.textContent = file.files.length ? `📎 Вибрано фото: ${file.files.length}` : "📎 Додати фото"));
+    const existing = state.photos.filter((p) => p.wish_id === w.id);
+    const save = el("button", { type: "button", class: "btn btn-primary" }, "Зберегти");
+
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      try {
+        const text = ta.value.trim() || null;
+        if (text !== (w.memory_text || null)) {
+          await api.update("wishes", w.id, { memory_text: text });
+          w.memory_text = text;
+        }
+        const files = [...file.files];
+        for (const [i, f] of files.entries()) {
+          save.textContent = `Завантажую ${i + 1}/${files.length}…`;
+          try {
+            const p = await api.addPhoto(f, {
+              caption: w.title, taken_on: w.planned_for || today(), author_name: author(), wish_id: w.id,
+            });
+            state.photos.unshift(p);
+          } catch (ex) { toast(ex.message); }
+        }
+        closeModal();
+        renderWishesAll();
+        renderPhotos();
+        if (text || files.length) toast("Спогад збережено 🤎");
+      } catch (ex) {
+        toast("Не вдалося: " + ex.message);
+        save.disabled = false;
+        save.textContent = "Зберегти";
+      }
+    });
+
+    openModal(
+      el("h2", {}, justDone ? "Ура! Як це було? ✨" : "Спогад 📝"),
+      el("p", { class: "muted" }, `${catById(w.category).icon} ${w.title}`),
+      ta,
+      existing.length > 0 && el("div", { class: "thumbs" }, existing.map((p) => el("img", { src: p.url, alt: "" }))),
+      el("label", { class: "file-drop" }, file, label),
+      el("div", { class: "modal-actions" },
+        el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, justDone ? "Пізніше" : "Скасувати"),
+        save
+      )
+    );
+  }
+
+  // =====================================================
+  // КАЛЕНДАР
+  // =====================================================
+  function goToDay(day) {
+    state.calSel = day;
+    state.calMonth = firstOfMonth(parseYmd(day));
+    renderCalendar();
+    document.querySelector('.tab[data-tab="calendar"]').click();
+  }
+
+  function renderCalendar() {
+    const m = state.calMonth, y = m.getFullYear(), mo = m.getMonth();
+    $("#cal-title").textContent = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(m);
+
+    const byDay = {};
+    state.wishes.forEach((w) => { if (w.planned_for) (byDay[w.planned_for] ||= []).push(w); });
+    const datesByDay = {};
+    allDates().forEach((d) => { const k = occInMonth(d, y, mo + 1); if (k) (datesByDay[k] ||= []).push(d); });
+
+    const offset = (new Date(y, mo, 1).getDay() + 6) % 7;
+    const days = new Date(y, mo + 1, 0).getDate();
+    const t = today();
+    const cells = [];
+    for (let i = 0; i < offset; i++) cells.push(el("div", { class: "cal-cell blank" }));
+    for (let d = 1; d <= days; d++) {
+      const key = `${y}-${pad(mo + 1)}-${pad(d)}`;
+      const items = byDay[key] || [];
+      const special = datesByDay[key] || [];
+      const icons = [
+        ...special.map((x) => el("span", {}, kindById(x.kind).icon)),
+        ...items.map((w) => el("span", { class: w.done ? "is-done" : "" }, catById(w.category).icon)),
+      ].slice(0, 3);
+      cells.push(el("button", {
+        type: "button",
+        class: ["cal-cell", key === t && "today", key === state.calSel && "sel", items.length && "has", special.length && "special", key < t && "past"].filter(Boolean).join(" "),
+        onclick: () => { state.calSel = key; renderCalendar(); },
+      },
+        el("span", { class: "cal-num" }, d),
+        el("span", { class: "cal-icons" }, icons)
+      ));
+    }
+    $("#cal-grid").replaceChildren(...cells);
+
+    $("#cal-day-title").textContent = new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(parseYmd(state.calSel));
+    const dayItems = byDay[state.calSel] || [];
+    const [sy, sm] = splitYmd(state.calSel);
+    const dayDates = allDates().filter((d) => occInMonth(d, sy, sm) === state.calSel);
+    $("#cal-day-list").replaceChildren(...dayDates.map((d) => dateItem(d, state.calSel)), ...dayItems.map(wishItem));
+    $("#cal-day-empty").hidden = dayItems.length + dayDates.length > 0;
+
+    const free = state.wishes.filter((w) => !w.done && !w.planned_for);
+    $("#cal-pick").replaceChildren(
+      el("option", { value: "" }, free.length ? "— вибрати з хотілок —" : "— усі хотілки вже заплановані —"),
+      ...free.map((w) => el("option", { value: w.id }, `${catById(w.category).icon} ${w.title}`))
+    );
+
+    const up = [
+      ...state.wishes.filter((w) => !w.done && w.planned_for && w.planned_for >= t)
+        .map((w) => ({ day: w.planned_for, text: `${catById(w.category).icon} ${w.title}` })),
+      ...allDates().map((d) => ({ d, day: nextOcc(d) }))
+        .filter((x) => x.day >= t && daysUntil(x.day) <= 60)
+        .map(({ d, day }) => ({ day, special: true, text: `${kindById(d.kind).icon} ${d.title}`, note: dateNote(d, day) })),
+    ].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 10);
+    $("#cal-upcoming").replaceChildren(...up.map((x) =>
+      el("li", { class: x.special ? "special" : "", onclick: () => goToDay(x.day) },
+        el("span", { class: "up-date" }, daysUntil(x.day) <= 1 ? untilText(x.day) : fmtDay(x.day)),
+        el("span", {}, x.text, x.note ? el("span", { class: "muted small" }, ` · ${x.note}`) : null))
+    ));
+    $("#cal-upcoming-box").hidden = up.length === 0;
+    renderDatesList();
+  }
+
+  const shiftMonth = (n) => { state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + n, 1); renderCalendar(); };
+  $("#cal-prev").addEventListener("click", () => shiftMonth(-1));
+  $("#cal-next").addEventListener("click", () => shiftMonth(1));
+  $("#cal-today").addEventListener("click", () => { state.calSel = today(); state.calMonth = firstOfMonth(new Date()); renderCalendar(); });
+
+  $("#cal-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pick = $("#cal-pick").value;
+    const title = $("#cal-new").value.trim();
+    if (!pick && !title) return toast("Вибери хотілку або напиши нову подію");
+    const btn = $("#cal-form button[type=submit]");
+    btn.disabled = true;
+    try {
+      if (pick) {
+        await api.update("wishes", pick, { planned_for: state.calSel });
+        state.wishes.find((w) => w.id === pick).planned_for = state.calSel;
+      } else {
+        const row = await api.insert("wishes", {
+          title, category: $("#cal-cat").value, done: false, planned_for: state.calSel, author_name: author(),
+        });
+        state.wishes.unshift(row);
+        $("#cal-new").value = "";
+      }
+      renderWishesAll();
+      toast(`Заплановано на ${fmtDay(state.calSel)} 📅`);
+    } catch (ex) { toast("Не вдалося: " + ex.message); }
+    finally { btn.disabled = false; }
+  });
+
+  // =====================================================
+  // ВАЖЛИВІ ДАТИ
+  // =====================================================
+  const DATE_KINDS = [
+    { id: "birthday",    label: "День народження", icon: "🎂" },
+    { id: "anniversary", label: "Річниця",          icon: "💍" },
+    { id: "holiday",     label: "Свято",            icon: "🎉" },
+    { id: "other",       label: "Інше",             icon: "⭐" },
+  ];
+  const kindById = (id) => DATE_KINDS.find((k) => k.id === id) || DATE_KINDS[3];
+  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const splitYmd = (s) => s.split("-").map(Number);
+  const mkDay = (y, m, d) => `${y}-${pad(m)}-${pad(m === 2 && d === 29 && !isLeap(y) ? 28 : d)}`;
+  const daysUntil = (s) => Math.round((parseYmd(s) - parseYmd(today())) / 86400000);
+  const untilText = (s) => {
+    const n = daysUntil(s);
+    if (n === 0) return "сьогодні";
+    if (n === 1) return "завтра";
+    if (n < 0) return fmtDate(s);
+    return `через ${n} ${plural(n, "день", "дні", "днів")}`;
+  };
+
+  function allDates() {
+    const list = [...state.dates];
+    if (cfg.TOGETHER_SINCE) list.push({ id: "together", title: "Наша річниця", date: cfg.TOGETHER_SINCE, kind: "anniversary", yearly: true, virtual: true });
+    return list;
+  }
+  function nextOcc(d, from = today()) {
+    if (!d.yearly) return d.date;
+    const [oy, m, dd] = splitYmd(d.date);
+    const y = Math.max(splitYmd(from)[0], oy);
+    const c = mkDay(y, m, dd);
+    return c < from ? mkDay(y + 1, m, dd) : c;
+  }
+  function occInMonth(d, y, mo1) {
+    const [oy, m, dd] = splitYmd(d.date);
+    if (d.yearly) return m === mo1 && y >= oy ? mkDay(y, m, dd) : null;
+    return oy === y && m === mo1 ? d.date : null;
+  }
+  function dateNote(d, occ) {
+    if (!d.yearly) return "";
+    const n = splitYmd(occ)[0] - splitYmd(d.date)[0];
+    if (n <= 0) return "";
+    return d.kind === "birthday" ? `виповнюється ${n}` : `${n} ${plural(n, "рік", "роки", "років")}`;
+  }
+
+  function dateItem(d, occ, extra) {
+    const k = kindById(d.kind);
+    return el("li", { class: "wish date-item" },
+      el("div", { class: "wish-icon" }, k.icon),
+      el("div", { class: "wish-body" },
+        el("div", { class: "wish-title" }, d.title),
+        extra && el("span", { class: "plan-badge", onclick: () => goToDay(occ) }, extra),
+        el("div", { class: "wish-meta" }, [k.label, dateNote(d, occ), d.yearly ? "щороку" : fmtDate(d.date)].filter(Boolean).join(" · "))
+      ),
+      el("div", { class: "wish-actions" },
+        !d.virtual && el("button", { class: "icon-btn", title: "Видалити", onclick: () => removeDate(d) }, "✕"))
+    );
+  }
+
+  function renderDatesList() {
+    const t = today();
+    const list = allDates().map((d) => ({ d, occ: nextOcc(d) }))
+      .sort((a, b) => (a.occ < t) - (b.occ < t) || a.occ.localeCompare(b.occ));
+    $("#dates-list").replaceChildren(...list.map(({ d, occ }) => dateItem(d, occ, `📅 ${untilText(occ)}`)));
+    $("#dates-empty").hidden = list.length > 0;
+  }
+
+  function openDateModal(day) {
+    const title = el("input", { placeholder: "Наприклад: День народження мами", maxlength: 100 });
+    const date = el("input", { type: "date", value: day || state.calSel });
+    const kind = el("select", {}, DATE_KINDS.map((k) => el("option", { value: k.id }, `${k.icon} ${k.label}`)));
+    const yearly = el("input", { type: "checkbox", checked: true });
+    const save = el("button", { type: "button", class: "btn btn-primary" }, "Зберегти");
+    save.addEventListener("click", async () => {
+      if (!title.value.trim() || !date.value) return toast("Вкажи назву і дату");
+      save.disabled = true;
+      try {
+        const row = await api.insert("important_dates", {
+          title: title.value.trim(), date: date.value, kind: kind.value, yearly: yearly.checked, author_name: author(),
+        });
+        state.dates.push(row);
+        closeModal();
+        renderCalendar();
+        renderBanner();
+        toast("Дату додано ⭐");
+      } catch (e) { toast("Не вдалося: " + e.message); save.disabled = false; }
+    });
+    openModal(
+      el("h2", {}, "Важлива дата ⭐"),
+      title,
+      el("div", { class: "row" }, date, kind),
+      el("label", { class: "check-row" }, yearly, "Повторювати щороку"),
+      el("p", { class: "muted small" }, "Для дня народження вкажи рік народження, і сайт порахує, скільки виповнюється."),
+      el("div", { class: "modal-actions" },
+        el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"), save)
+    );
+  }
+
+  async function removeDate(d) {
+    if (!confirm(`Видалити «${d.title}»?`)) return;
+    try {
+      await api.remove("important_dates", d.id);
+      state.dates = state.dates.filter((x) => x.id !== d.id);
+      renderCalendar();
+      renderBanner();
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  $("#add-date").addEventListener("click", () => openDateModal(today()));
+  $("#cal-add-date").addEventListener("click", () => openDateModal(state.calSel));
+
+  // Нагадування зверху: важливі дати на найближчий тиждень + сьогоднішні плани
+  function renderBanner() {
+    const t = today();
+    const items = [];
+    allDates().forEach((d) => {
+      const o = nextOcc(d), n = daysUntil(o);
+      if (n >= 0 && n <= 7) items.push({ day: o, n, text: `${kindById(d.kind).icon} ${d.title}` });
+    });
+    state.wishes.filter((w) => !w.done && w.planned_for === t)
+      .forEach((w) => items.push({ day: t, n: 0, text: `${catById(w.category).icon} ${w.title}` }));
+    items.sort((a, b) => a.n - b.n);
+    $("#banner").replaceChildren(...items.slice(0, 3).map((i) =>
+      el("button", { type: "button", class: "banner-item", onclick: () => goToDay(i.day) },
+        el("b", {}, i.n === 0 ? "Сьогодні" : i.n === 1 ? "Завтра" : `Через ${i.n} ${plural(i.n, "день", "дні", "днів")}`),
+        ": ", i.text)
+    ));
+    $("#banner").hidden = items.length === 0;
+  }
+
+  // =====================================================
+  // ПИТАННЯ ДНЯ
+  // =====================================================
+  const QUESTIONS = window.QUESTIONS && window.QUESTIONS.length ? window.QUESTIONS : ["Що тебе сьогодні порадувало?"];
+  const questionFor = (day) => {
+    const n = Math.round((parseYmd(day) - parseYmd("2026-01-01")) / 86400000);
+    return QUESTIONS[((n % QUESTIONS.length) + QUESTIONS.length) % QUESTIONS.length];
+  };
+  const partnerName = () => {
+    const other = Object.keys(cfg.NAMES || {}).find((k) => k !== state.me);
+    return other ? displayName(other) : "друга половинка";
+  };
+
+  async function loadAnswers() {
+    if (!state.user) return;
+    try {
+      [state.answers, state.whoAnswered] = await Promise.all([api.listAnswers(state.me), api.whoAnswered(today())]);
+    } catch (e) { toast("Помилка (питання): " + e.message); }
+    renderQuestion();
+  }
+
+  function bubble(a) {
+    const mine = a.login === state.me;
+    return el("div", { class: "bubble" + (mine ? " mine" : "") },
+      el("div", { class: "bubble-name" }, mine ? "Я" : a.author_name || displayName(a.login)),
+      el("div", { class: "bubble-text" }, a.answer));
+  }
+
+  function renderQuestion() {
+    const t = today();
+    const q = questionFor(t);
+    $("#q-date").textContent = "Питання дня · " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }).format(new Date());
+    $("#q-text").textContent = q;
+    const todays = state.answers.filter((a) => a.day === t);
+    const mine = todays.find((a) => a.login === state.me);
+    const partnerDone = state.whoAnswered.some((l) => l !== state.me);
+    const box = $("#q-body");
+
+    if (!mine) {
+      const ta = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Твоя відповідь…" });
+      const btn = el("button", { class: "btn btn-primary", type: "button" }, "Відповісти");
+      btn.addEventListener("click", async () => {
+        const text = ta.value.trim();
+        if (!text) return;
+        btn.disabled = true;
+        try {
+          await api.insert("answers", { day: t, question: q, answer: text, login: state.me, author_name: author() });
+          await loadAnswers();
+          toast("Відповідь збережено 🤎");
+        } catch (e) { toast("Не вдалося: " + e.message); btn.disabled = false; }
+      });
+      box.replaceChildren(
+        el("p", { class: "q-status" }, partnerDone
+          ? `🤫 ${partnerName()} уже відповів(ла). Відповідай, щоб побачити відповідь!`
+          : "Ще ніхто не відповів. Відповідь іншого відкриється, коли відповісте обоє."),
+        ta, btn);
+    } else {
+      const partner = todays.find((a) => a.login !== state.me);
+      box.replaceChildren(el("div", { class: "bubbles" },
+        bubble(mine),
+        partner ? bubble(partner) : el("p", { class: "q-status" }, `⏳ Чекаємо відповідь від: ${partnerName()}`)));
+    }
+
+    const past = {};
+    state.answers.filter((a) => a.day !== t).forEach((a) => (past[a.day] ||= []).push(a));
+    const days = Object.keys(past).sort().reverse();
+    $("#q-archive").replaceChildren(...days.map((d) =>
+      el("li", { class: "q-past" },
+        el("div", { class: "muted small" }, fmtDate(d)),
+        el("div", { class: "q-past-text" }, past[d][0].question),
+        el("div", { class: "bubbles" }, past[d].sort((a) => (a.login === state.me ? -1 : 1)).map(bubble)))
+    ));
+    $("#q-archive-box").hidden = days.length === 0;
+  }
+
+  // =====================================================
+  // ВСТАНОВЛЕННЯ НА ТЕЛЕФОН
+  // =====================================================
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; renderInstallHint(); });
+  window.addEventListener("appinstalled", () => { $("#install-hint").hidden = true; });
+
+  function renderInstallHint() {
+    const box = $("#install-hint");
+    let dismissed = false;
+    try { dismissed = localStorage.getItem("install_dismissed") === "1"; } catch {}
+    const ua = navigator.userAgent;
+    const isIOS = /iphone|ipad|ipod/i.test(ua);
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (!state.user || standalone || dismissed || (!isIOS && !installPrompt)) { box.hidden = true; return; }
+    box.replaceChildren(...[
+      el("div", { class: "install-ic" }, el("img", { src: "icons/icon-192.png", alt: "" })),
+      el("div", { class: "wish-body" },
+        el("b", {}, "Додай «Куточок» на екран телефону"),
+        el("div", { class: "small muted" }, isIOS
+          ? "У Safari натисни «Поділитися» (квадрат зі стрілкою), а потім «На початковий екран»"
+          : "Він відкриватиметься як звичайний застосунок")),
+      !isIOS && el("button", { class: "btn btn-primary btn-sm", onclick: async () => {
+        installPrompt.prompt();
+        await installPrompt.userChoice;
+        installPrompt = null;
+        box.hidden = true;
+      } }, "Встановити"),
+      el("button", { class: "icon-btn", title: "Сховати", onclick: () => {
+        try { localStorage.setItem("install_dismissed", "1"); } catch {}
+        box.hidden = true;
+      } }, "✕"),
+    ].filter(Boolean));
+    box.hidden = false;
+  }
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  // Відкрити вкладку з адреси (#questions, #calendar…), напр. після натискання на сповіщення
+  function openTabFromHash() {
+    const t = document.querySelector(`.tab[data-tab="${location.hash.slice(1)}"]`);
+    if (t && state.user) t.click();
+  }
+  window.addEventListener("hashchange", openTabFromHash);
+
+  // =====================================================
+  // СПОВІЩЕННЯ
+  // =====================================================
+  const PUSH_PREFS = [
+    { key: "reminders", label: "Важливі дати й плани", hint: "зранку: що сьогодні, завтра і через тиждень" },
+    { key: "partner",   label: "Новини від другої половинки", hint: "нова хотілка або відповідь на питання дня" },
+    { key: "question",  label: "Нагадування про питання дня", hint: "увечері, якщо ще не відповів(ла)" },
+  ];
+  const defaultPrefs = () => ({ reminders: true, partner: true, question: true });
+  const b64ToUint8 = (b64) => {
+    const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  };
+  const isIOSDevice = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  async function openNotifyModal() {
+    const head = el("h2", {}, "Сповіщення 🔔");
+    const closeBtn = () => el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Закрити");
+    const info = (text) => openModal(head, el("p", { class: "muted" }, text), el("div", { class: "modal-actions" }, closeBtn()));
+
+    if (DEMO || !cfg.VAPID_PUBLIC_KEY)
+      return info("Сповіщення запрацюють, коли буде налаштований Supabase і VAPID_PUBLIC_KEY у config.js (інструкція в README).");
+    if (isIOSDevice() && !isStandalone())
+      return info("На iPhone сповіщення працюють тільки у встановленому застосунку (iOS 16.4+). Додай сайт на початковий екран (Поділитися → На початковий екран), відкрий його звідти і натисни 🔔 там.");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      return info("Цей браузер не підтримує сповіщення 😕");
+    if (Notification.permission === "denied")
+      return info("Сповіщення заблоковані в налаштуваннях телефону чи браузера. Дозволь їх для цього сайту і спробуй ще раз.");
+
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+
+    if (!sub) {
+      const on = el("button", { type: "button", class: "btn btn-primary" }, "🔔 Увімкнути");
+      on.addEventListener("click", async () => {
+        on.disabled = true;
+        try {
+          if ((await Notification.requestPermission()) !== "granted") {
+            toast("Без дозволу сповіщення не прийдуть");
+            on.disabled = false;
+            return;
+          }
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(cfg.VAPID_PUBLIC_KEY) });
+          await api.savePush(s, defaultPrefs());
+          toast("Сповіщення увімкнено 🎉");
+          openNotifyModal();
+        } catch (e) { toast("Не вдалося: " + e.message); on.disabled = false; }
+      });
+      return openModal(head,
+        el("p", { class: "muted" }, "Нагадаю про дні народження, річниці й плани, а ще повідомлю, коли друга половинка додасть хотілку чи відповість на питання дня."),
+        el("div", { class: "modal-actions" }, closeBtn(), on));
+    }
+
+    let row = await api.getPush(sub.endpoint).catch(() => null);
+    if (!row) await api.savePush(sub, defaultPrefs()).catch(() => {});
+    const prefs = { ...defaultPrefs(), ...((row && row.prefs) || {}) };
+
+    const boxes = PUSH_PREFS.map((p) => {
+      const cb = el("input", { type: "checkbox", checked: prefs[p.key] });
+      cb.addEventListener("change", async () => {
+        prefs[p.key] = cb.checked;
+        try { await api.updatePushPrefs(sub.endpoint, prefs); }
+        catch (e) { toast("Не вдалося: " + e.message); cb.checked = !cb.checked; prefs[p.key] = cb.checked; }
+      });
+      return el("label", { class: "check-row pref" }, cb, el("span", {}, p.label, el("span", { class: "pref-hint" }, p.hint)));
+    });
+
+    const test = el("button", { type: "button", class: "btn btn-soft" }, "Надіслати тестове");
+    test.addEventListener("click", async () => {
+      test.disabled = true;
+      try {
+        const n = await api.testPush();
+        toast(n ? "Надіслано, зачекай кілька секунд 📬" : "Не знайшов цей пристрій. Вимкни й увімкни сповіщення ще раз");
+      } catch (e) { toast("Не вдалося: " + e.message); }
+      test.disabled = false;
+    });
+    const off = el("button", { type: "button", class: "btn btn-ghost" }, "Вимкнути тут");
+    off.addEventListener("click", async () => {
+      await api.deletePush(sub.endpoint).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+      toast("Сповіщення на цьому пристрої вимкнено");
+      closeModal();
+    });
+
+    openModal(head,
+      el("p", { class: "muted small" }, "✅ На цьому пристрої сповіщення увімкнені. Що надсилати:"),
+      boxes,
+      el("div", { class: "modal-actions" }, off, test),
+      el("div", { class: "modal-actions" }, closeBtn()));
+  }
+  $("#notify-btn").addEventListener("click", openNotifyModal);
+
+  // =====================================================
+  // ФІЛЬМИ І СЕРІАЛИ
+  // =====================================================
+  const STATUS_LABEL = { want: "Хочемо", watching: "Дивимось", watched: "Переглянули" };
+
+  function renderMedia() {
+    const list = state.media.filter((m) => m.status === state.mStatus && (state.mKind === "all" || m.kind === state.mKind));
+    if (state.mStatus === "watched") list.sort((a, b) => (b.watched_at || "").localeCompare(a.watched_at || ""));
+    $("#media-list").replaceChildren(...list.map(mediaItem));
+    const empty = $("#media-empty");
+    empty.hidden = list.length > 0;
+    empty.textContent = {
+      want: "Список порожній. Що хочете подивитись? 🍿",
+      watching: "Зараз нічого не дивитесь",
+      watched: "Тут з'являться переглянуті фільми з вашими оцінками",
+    }[state.mStatus];
+  }
+
+  function starRow(value, onSet) {
+    return el("span", { class: "stars" },
+      [1, 2, 3, 4, 5].map((n) => el("button", {
+        type: "button", class: n <= value ? "on" : "", "aria-label": `${n} з 5`, onclick: () => onSet(n),
+      }, "★"))
+    );
+  }
+
+  function mediaItem(m) {
+    const series = m.kind === "series";
+    const ratings = m.ratings || {};
+    let next = null;
+    if (m.status === "want" && series) next = ["▶ Почали дивитись", "watching"];
+    else if (m.status === "want") next = ["✓ Подивились", "watched"];
+    else if (m.status === "watching") next = ["✓ Додивились", "watched"];
+
+    const meta = [series ? "Серіал" : "Фільм", m.author_name && `додав(ла) ${m.author_name}`,
+      m.status === "watched" && m.watched_at ? `переглянули ${fmtDate(m.watched_at)}` : fmtDate(m.created_at)].filter(Boolean).join(" · ");
+
+    const others = Object.entries(ratings).filter(([k, v]) => k !== state.me && v);
+
+    return el("li", { class: "wish media" },
+      el("div", { class: "wish-icon" }, series ? "📺" : "🎬"),
+      el("div", { class: "wish-body" },
+        el("div", { class: "wish-title" }, m.title),
+        m.note && el("div", { class: "wish-note" }, m.note),
+        series && m.status === "watching" && el("div", { class: "progress" },
+          `Зупинились на: ${m.progress || "—"} `,
+          el("button", { type: "button", class: "link-btn", onclick: () => editProgress(m) }, "змінити")
+        ),
+        el("div", { class: "wish-meta" }, meta),
+        m.status === "watched" && el("div", { class: "ratings" },
+          el("div", {}, el("span", { class: "muted small" }, "Моя оцінка: "), starRow(ratings[state.me] || 0, (n) => rateMedia(m, n))),
+          others.map(([k, v]) => el("div", {},
+            el("span", { class: "muted small" }, `${displayName(k)}: `),
+            el("span", { class: "stars-static" }, "★".repeat(v) + "☆".repeat(5 - v))
+          ))
+        ),
+        next && el("button", { type: "button", class: "btn btn-soft btn-sm media-next", onclick: () => setMediaStatus(m, next[1]) }, next[0])
+      ),
+      el("div", { class: "wish-actions" },
+        m.status !== "want" && el("button", { class: "icon-btn", title: "Повернути в «Хочемо»", onclick: () => setMediaStatus(m, "want") }, "↺"),
+        el("button", { class: "icon-btn", title: "Видалити", onclick: () => removeMedia(m) }, "✕")
+      )
+    );
+  }
+
+  async function patchMedia(m, patch) {
+    await api.update("media", m.id, patch);
+    Object.assign(m, patch);
+    renderMedia();
+  }
+
+  async function setMediaStatus(m, status) {
+    try {
+      await patchMedia(m, { status, watched_at: status === "watched" ? new Date().toISOString() : null });
+      toast(status === "watched" ? "Переглянули! Тепер оцініть ★" : `Перенесено в «${STATUS_LABEL[status]}»`);
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  async function rateMedia(m, n) {
+    try { await patchMedia(m, { ratings: { ...(m.ratings || {}), [state.me]: n } }); }
+    catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  async function editProgress(m) {
+    const v = prompt("На якій серії зупинились? Наприклад: S2E5", m.progress || "S1E1");
+    if (v === null) return;
+    try { await patchMedia(m, { progress: v.trim() || null }); } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  async function removeMedia(m) {
+    if (!confirm(`Видалити «${m.title}»?`)) return;
+    try {
+      await api.remove("media", m.id);
+      state.media = state.media.filter((x) => x.id !== m.id);
+      renderMedia();
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  }
+
+  document.querySelectorAll("#media-kind-new button").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.newKind = b.dataset.k;
+      document.querySelectorAll("#media-kind-new button").forEach((x) => x.classList.toggle("active", x === b));
+    })
+  );
+  document.querySelectorAll("#media-status button").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.mStatus = b.dataset.s;
+      document.querySelectorAll("#media-status button").forEach((x) => x.classList.toggle("active", x === b));
+      renderMedia();
+    })
+  );
+  document.querySelectorAll("#media-kind .chip").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.mKind = b.dataset.k;
+      document.querySelectorAll("#media-kind .chip").forEach((x) => x.classList.toggle("active", x === b));
+      renderMedia();
+    })
+  );
+
+  $("#media-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("#media-title").value.trim();
+    if (!title) return;
+    const btn = $("#media-form button[type=submit]");
+    btn.disabled = true;
+    try {
+      const row = await api.insert("media", {
+        title, kind: state.newKind, status: "want", note: $("#media-note").value.trim() || null,
+        ratings: {}, author_name: author(),
+      });
+      state.media.unshift(row);
+      $("#media-title").value = "";
+      $("#media-note").value = "";
+      if (state.mStatus !== "want") document.querySelector('#media-status [data-s="want"]').click();
+      else renderMedia();
+      toast("Додано в список 🍿");
+    } catch (ex) { toast("Не вдалося додати: " + ex.message); }
+    finally { btn.disabled = false; }
+  });
+
+  $("#random-media").addEventListener("click", () =>
+    showRandom($("#media-random-result"),
+      state.media.filter((m) => m.status === "want" && (state.mKind === "all" || m.kind === state.mKind)),
+      "У списку «Хочемо» поки порожньо 🍿",
+      (m) => `${m.kind === "series" ? "📺" : "🎬"} ${m.title}`)
+  );
+
+  // =====================================================
+  // ФОТО
+  // =====================================================
+  function renderPhotos() {
+    $("#photo-grid").replaceChildren(...state.photos.map((p) =>
+      el("figure", { class: "polaroid", onclick: () => openLightbox(p) },
+        el("img", { src: p.url, alt: p.caption || "фото", loading: "lazy" }),
+        el("figcaption", {}, p.caption || (p.taken_on ? fmtDate(p.taken_on) : ""))
+      )
+    ));
+    $("#photo-empty").hidden = state.photos.length > 0;
+  }
+
+  $("#photo-file").addEventListener("change", (e) => {
+    const n = e.target.files.length;
+    $("#file-label").textContent = n ? `📎 Вибрано фото: ${n}` : "📎 Вибрати фото";
+  });
+
+  $("#photo-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const files = [...$("#photo-file").files];
+    if (!files.length) return;
+    const btn = $("#photo-form button[type=submit]");
+    btn.disabled = true;
+    const meta = { caption: $("#photo-caption").value.trim() || null, taken_on: $("#photo-date").value || null, author_name: author() };
+    let ok = 0;
+    for (const [i, f] of files.entries()) {
+      btn.textContent = `Завантажую ${i + 1}/${files.length}…`;
+      try { state.photos.unshift(await api.addPhoto(f, meta)); ok++; } catch (ex) { toast(ex.message); }
+    }
+    btn.textContent = "Додати в альбом";
+    btn.disabled = false;
+    $("#photo-form").reset();
+    $("#file-label").textContent = "📎 Вибрати фото";
+    if (ok) toast(`Додано фото: ${ok} 📷`);
+    renderPhotos();
+  });
+
+  function openLightbox(p) {
+    state.openPhoto = p;
+    const wish = p.wish_id && state.wishes.find((w) => w.id === p.wish_id);
+    $("#lb-img").src = p.url;
+    $("#lb-caption").textContent = p.caption || "";
+    $("#lb-meta").textContent = [
+      p.taken_on && fmtDate(p.taken_on),
+      p.author_name && `додав(ла) ${p.author_name}`,
+      wish && "спогад до хотілки",
+    ].filter(Boolean).join(" · ");
+    $("#lightbox").hidden = false;
+  }
+  const closeLightbox = () => { $("#lightbox").hidden = true; state.openPhoto = null; };
+  $("#lb-close").addEventListener("click", closeLightbox);
+  $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLightbox(); closeModal(); } });
+  $("#lb-delete").addEventListener("click", async () => {
+    const p = state.openPhoto;
+    if (!p || !confirm("Видалити це фото?")) return;
+    try {
+      await api.deletePhoto(p);
+      state.photos = state.photos.filter((x) => x.id !== p.id);
+      closeLightbox();
+      renderPhotos();
+      renderWishesAll();
+    } catch (e) { toast("Не вдалося: " + e.message); }
+  });
+
+  // ---------- start ----------
+  renderCatChips();
+  (async () => {
+    const user = await api.currentUser().catch(() => null);
+    user ? showApp(user) : showLogin();
+  })();
+})();

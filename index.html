@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3ebe0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Куточок" />
+  <title>Наш куточок</title>
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;700&family=Caveat:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Вхід -->
+  <section id="login-screen" class="screen" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <div class="login-cup">☕</div>
+      <h1 class="site-title"></h1>
+      <p class="muted">Тільки для нас двох 🤎</p>
+      <label>Логін
+        <input id="login" name="username" autocomplete="username" required />
+      </label>
+      <label>Пароль
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </label>
+      <button class="btn btn-primary" type="submit">Увійти</button>
+      <p id="login-error" class="form-error" hidden></p>
+      <p id="demo-hint" class="demo-hint" hidden>Демо-режим: Supabase ще не налаштований, тому підійде будь-який логін і пароль.</p>
+    </form>
+  </section>
+
+  <!-- Застосунок -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-cup">☕</span>
+        <div>
+          <div class="site-title"></div>
+          <div id="together" class="together" hidden></div>
+        </div>
+      </div>
+      <div class="user-box">
+        <span id="user-name" class="user-name"></span>
+        <button id="notify-btn" class="icon-btn" title="Сповіщення" aria-label="Сповіщення">🔔</button>
+        <button id="logout" class="btn btn-ghost btn-sm">Вийти</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="wishes" role="tab"><span class="tab-ic">📝</span><span>Хотілки</span></button>
+      <button class="tab" data-tab="calendar" role="tab"><span class="tab-ic">📅</span><span>Календар</span></button>
+      <button class="tab" data-tab="questions" role="tab"><span class="tab-ic">💬</span><span>Питання</span></button>
+      <button class="tab" data-tab="media" role="tab"><span class="tab-ic">🎬</span><span>Кіно</span></button>
+      <button class="tab" data-tab="photos" role="tab"><span class="tab-ic">📷</span><span>Фото</span></button>
+    </nav>
+
+    <main>
+      <div id="install-hint" class="card install-hint" hidden></div>
+      <div id="banner" class="banner" hidden></div>
+
+      <!-- Хотілки -->
+      <section id="tab-wishes" class="panel">
+        <form id="wish-form" class="card add-card">
+          <input id="wish-title" placeholder="Чого хочемо? Наприклад: сходити на каток" maxlength="120" required />
+          <textarea id="wish-note" placeholder="Деталі (необов'язково): де, коли, посилання…" rows="2" maxlength="500"></textarea>
+          <div id="wish-cats" class="chips"></div>
+          <button class="btn btn-primary" type="submit">Додати хотілку</button>
+        </form>
+
+        <div class="toolbar">
+          <div class="seg" id="status-filter">
+            <button data-f="todo" class="active">Хочемо</button>
+            <button data-f="done">Зроблено</button>
+            <button data-f="all">Усі</button>
+          </div>
+          <button id="random-wish" class="btn btn-soft">🎲 Що робимо сьогодні?</button>
+        </div>
+        <div id="cat-filter" class="chips chips-filter"></div>
+
+        <div id="random-result" class="card random-card" hidden></div>
+        <ul id="wish-list" class="wish-list"></ul>
+        <p id="wish-empty" class="empty" hidden></p>
+      </section>
+
+      <!-- Календар -->
+      <section id="tab-calendar" class="panel" hidden>
+        <div class="cal-head">
+          <button id="cal-prev" class="icon-btn" aria-label="Попередній місяць">‹</button>
+          <div id="cal-title" class="cal-title"></div>
+          <button id="cal-next" class="icon-btn" aria-label="Наступний місяць">›</button>
+        </div>
+        <div class="cal-week"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span></div>
+        <div id="cal-grid" class="cal-grid"></div>
+        <div class="cal-today-row"><button id="cal-today" class="link-btn">До сьогодні</button></div>
+
+        <div class="card cal-day">
+          <h3 id="cal-day-title" class="cal-day-title"></h3>
+          <ul id="cal-day-list" class="wish-list"></ul>
+          <p id="cal-day-empty" class="muted small">На цей день поки нічого не заплановано.</p>
+          <button id="cal-add-date" type="button" class="link-btn">+ важлива дата на цей день</button>
+          <form id="cal-form" class="cal-form">
+            <select id="cal-pick"></select>
+            <div class="muted small center">або нова подія</div>
+            <div class="row">
+              <input id="cal-new" placeholder="Наприклад: вечеря в «Кавовій»" maxlength="120" />
+              <select id="cal-cat"></select>
+            </div>
+            <button class="btn btn-primary" type="submit">📅 Запланувати на цей день</button>
+          </form>
+        </div>
+
+        <div id="cal-upcoming-box" class="upcoming" hidden>
+          <h3>Найближчі плани</h3>
+          <ul id="cal-upcoming"></ul>
+        </div>
+
+        <div class="dates-box">
+          <div class="dates-head">
+            <h3>⭐ Важливі дати</h3>
+            <button id="add-date" class="btn btn-soft btn-sm">+ Додати</button>
+          </div>
+          <ul id="dates-list" class="wish-list"></ul>
+          <p id="dates-empty" class="muted small">Дні народження, річниці, свята. Вони щороку з'являтимуться в календарі, а за тиждень до дати зверху з'явиться нагадування.</p>
+        </div>
+      </section>
+
+      <!-- Питання дня -->
+      <section id="tab-questions" class="panel" hidden>
+        <div class="card q-card">
+          <div id="q-date" class="muted small"></div>
+          <div id="q-text" class="q-text"></div>
+          <div id="q-body" class="q-body"></div>
+        </div>
+        <div id="q-archive-box" class="q-archive" hidden>
+          <h3>Попередні питання</h3>
+          <ul id="q-archive" class="wish-list"></ul>
+        </div>
+      </section>
+
+      <!-- Фільми і серіали -->
+      <section id="tab-media" class="panel" hidden>
+        <form id="media-form" class="card add-card">
+          <input id="media-title" placeholder="Назва фільму чи серіалу" maxlength="120" required />
+          <div class="row">
+            <input id="media-note" placeholder="Примітка: хто порадив, де дивитись…" maxlength="300" />
+            <div class="seg" id="media-kind-new">
+              <button type="button" data-k="movie" class="active">🎬 Фільм</button>
+              <button type="button" data-k="series">📺 Серіал</button>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Додати в список</button>
+        </form>
+
+        <div class="toolbar">
+          <div class="seg" id="media-status">
+            <button data-s="want" class="active">Хочемо</button>
+            <button data-s="watching">Дивимось</button>
+            <button data-s="watched">Переглянули</button>
+          </div>
+          <button id="random-media" class="btn btn-soft">🎲 Що дивимось?</button>
+        </div>
+        <div id="media-kind" class="chips chips-filter">
+          <button type="button" class="chip active" data-k="all">Усе</button>
+          <button type="button" class="chip" data-k="movie">🎬 Фільми</button>
+          <button type="button" class="chip" data-k="series">📺 Серіали</button>
+        </div>
+
+        <div id="media-random-result" class="card random-card" hidden></div>
+        <ul id="media-list" class="wish-list"></ul>
+        <p id="media-empty" class="empty" hidden></p>
+      </section>
+
+      <!-- Фотоальбом -->
+      <section id="tab-photos" class="panel" hidden>
+        <form id="photo-form" class="card add-card">
+          <label class="file-drop">
+            <input id="photo-file" type="file" accept="image/*" multiple required />
+            <span id="file-label">📎 Вибрати фото</span>
+          </label>
+          <div class="row">
+            <input id="photo-caption" placeholder="Підпис (необов'язково)" maxlength="140" />
+            <input id="photo-date" type="date" title="Дата фото" />
+          </div>
+          <button class="btn btn-primary" type="submit">Додати в альбом</button>
+        </form>
+        <div id="photo-grid" class="photo-grid"></div>
+        <p id="photo-empty" class="empty" hidden>Тут поки порожньо. Додайте перше спільне фото 📷</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальне вікно -->
+  <div id="modal" class="modal" hidden>
+    <div id="modal-card" class="modal-card" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Перегляд фото -->
+  <div id="lightbox" class="lightbox" hidden>
+    <div class="lightbox-inner">
+      <img id="lb-img" alt="" />
+      <div class="lb-bar">
+        <div>
+          <div id="lb-caption" class="lb-caption"></div>
+          <div id="lb-meta" class="muted small"></div>
+        </div>
+        <div class="lb-actions">
+          <button id="lb-delete" class="btn btn-ghost btn-sm">Видалити</button>
+          <button id="lb-close" class="btn btn-primary btn-sm">Закрити</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

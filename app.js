@@ -619,24 +619,10 @@
       const md = since.slice(5);
       const dup = state.dates.some((d) => d.yearly && d.date.slice(5) === md);
       if (!dup) list.push({ id: "together", title: "Наша річниця", date: since, kind: "anniversary", yearly: true, virtual: true });
-      const m = nextMonthiversary(since);
-      if (m) list.push({ id: "month", title: `${m.n} ${plural(m.n, "місяць", "місяці", "місяців")} разом`, date: m.day, kind: "anniversary", yearly: false, virtual: true });
     }
     return list;
   }
 
-  // Найближчий «місяць разом» — тільки в перший рік
-  function nextMonthiversary(since) {
-    const [sy, sm, sd] = splitYmd(since);
-    const t = today();
-    for (let n = 1; n < 12; n++) {
-      const y = sy + Math.floor((sm - 1 + n) / 12), m = ((sm - 1 + n) % 12) + 1;
-      const last = new Date(y, m, 0).getDate();
-      const day = `${y}-${pad(m)}-${pad(Math.min(sd, last))}`;
-      if (day >= t) return { n, day };
-    }
-    return null;
-  }
   function nextOcc(d, from = today()) {
     if (!d.yearly) return d.date;
     const [oy, m, dd] = splitYmd(d.date);

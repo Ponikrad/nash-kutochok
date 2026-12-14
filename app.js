@@ -96,6 +96,12 @@
     async listPhotos() { return this.list("photos"); },
     async addPhoto(file, meta) { const url = await blobToDataUrl(await resizeImage(file, 900, 0.8)); return this.insert("photos", { url, ...meta }); },
     async deletePhoto(p) { return this.remove("photos", p.id); },
+    async listAvatars() { return local.get("avatars"); },
+    async setAvatar(login, file) {
+      const url = await blobToDataUrl(await resizeImage(file, 200, 0.8));
+      local.set("avatars", [...local.get("avatars").filter((a) => a.id !== login), { id: login, version: String(Date.now()), url }]);
+    },
+    async removeAvatar(login) { local.set("avatars", local.get("avatars").filter((a) => a.id !== login)); },
     async updateProfile(name, oldName) {
       const u = await this.currentUser();
       u.user_metadata = { ...(u.user_metadata || {}), display_name: name };
@@ -137,6 +143,29 @@
       must(await sb.storage.from("photos").remove([p.path]));
       await this.remove("photos", p.id);
     },
+    // аватарки: avatars/<логін>-<час>.jpg у тому ж бакеті
+    async avatarFiles() {
+      const files = must(await sb.storage.from("photos").list("avatars"));
+      return files.map((f) => f.name).filter((n) => n.endsWith(".jpg")).sort();
+    },
+    async listAvatars() {
+      const latest = {};
+      (await this.avatarFiles()).forEach((n) => { latest[n.slice(0, n.lastIndexOf("-"))] = n; });
+      const names = Object.values(latest);
+      if (!names.length) return [];
+      const signed = must(await sb.storage.from("photos").createSignedUrls(names.map((n) => "avatars/" + n), SIGN_TTL));
+      return Object.keys(latest).map((login, i) => ({ id: login, version: names[i], url: signed[i].signedUrl }));
+    },
+    async setAvatar(login, file) {
+      const blob = await resizeImage(file, 400, 0.85);
+      const name = `${login}-${Date.now()}.jpg`;
+      must(await sb.storage.from("photos").upload("avatars/" + name, blob, { contentType: "image/jpeg" }));
+      await this.removeAvatar(login, name);
+    },
+    async removeAvatar(login, keep) {
+      const old = (await this.avatarFiles()).filter((n) => n.startsWith(login + "-") && n !== keep);
+      if (old.length) must(await sb.storage.from("photos").remove(old.map((n) => "avatars/" + n)));
+    },
     // профіль
     async updateProfile(name) {
       const { user } = must(await sb.auth.updateUser({ data: { display_name: name } }));
@@ -172,7 +201,7 @@
 
   // лічильник записів: щоб перечитування не затерло зміну, зроблену тим часом
   let writes = 0, writing = 0;
-  ["insert", "update", "remove", "addPhoto", "deletePhoto", "updateProfile"].forEach((k) => {
+  ["insert", "update", "remove", "addPhoto", "deletePhoto", "updateProfile", "setAvatar", "removeAvatar"].forEach((k) => {
     const run = api[k].bind(api);
     api[k] = (...args) => { writes++; writing++; return run(...args).finally(() => { writing--; }); };
   });
@@ -180,7 +209,7 @@
   // ---------- state ----------
   const state = {
     user: null, me: "",
-    wishes: [], photos: [], media: [], dates: [],
+    wishes: [], photos: [], media: [], dates: [], avatars: [],
     status: "todo", cat: "all", newCat: "active",
     calMonth: firstOfMonth(new Date()), calSel: today(),
     mStatus: "want", mKind: "all", newKind: "movie",
@@ -239,11 +268,12 @@
     $("#app").hidden = false;
     $("#user-name").textContent = author();
     const safe = (p, label) => p.catch((e) => { toast(`Помилка (${label}): ${e.message}`); return []; });
-    [state.wishes, state.photos, state.media, state.dates] = await Promise.all([
+    [state.wishes, state.photos, state.media, state.dates, state.avatars] = await Promise.all([
       safe(api.list("wishes"), "хотілки"),
       safe(api.listPhotos(), "фото"),
       safe(api.list("media"), "кіно"),
       safe(api.list("important_dates"), "дати"),
+      api.listAvatars().catch(() => []),
     ]);
     renderWishesAll();
     renderMedia();
@@ -257,7 +287,14 @@
   // Партнер міг щось додати, поки застосунок був згорнутий, тож при поверненні беремо свіже
   const URL_REFRESH = 1000 * 60 * 60 * 3; // посилання на фото живуть 6 год
   let loadedAt = 0, urlsAt = 0, reloading = false;
-  const signature = (w, p, m, d) => JSON.stringify([w, p.map(({ url, ...row }) => row), m, d]);
+  const noUrl = (list) => list.map(({ url, ...row }) => row);
+  const signature = (w, p, m, d, a) => JSON.stringify([w, noUrl(p), m, d, noUrl(a)]);
+  // старі посилання лишаються, щоб картинки не вантажились заново (нова аватарка має іншу version)
+  const keepUrls = (old, fresh) => {
+    const key = (x) => x.id + (x.version || "");
+    const known = new Map(old.map((x) => [key(x), x.url]));
+    fresh.forEach((x) => { if (known.has(key(x))) x.url = known.get(key(x)); });
+  };
   // об'єкти лишаються тими самими, щоб відкриті меню й модалки не втратили зв'язок із записом
   const merge = (old, fresh) => {
     const byId = new Map(old.map((x) => [x.id, x]));
@@ -269,19 +306,20 @@
     reloading = true;
     const before = writes;
     try {
-      const [wishes, photos, media, dates] = await Promise.all([
+      const [wishes, photos, media, dates, avatars] = await Promise.all([
         api.list("wishes"), api.listPhotos(), api.list("media"), api.list("important_dates"),
+        api.listAvatars().catch(() => state.avatars),
       ]);
       if (!state.user || writing || writes !== before) return;
       loadedAt = Date.now();
       const stale = loadedAt - urlsAt > URL_REFRESH;
-      if (!stale && signature(wishes, photos, media, dates) === signature(state.wishes, state.photos, state.media, state.dates)) return;
+      if (!stale && signature(wishes, photos, media, dates, avatars) === signature(state.wishes, state.photos, state.media, state.dates, state.avatars)) return;
       if (stale) urlsAt = loadedAt;
       else {
-        // старі посилання, щоб картинки не вантажились заново
-        const known = new Map(state.photos.map((p) => [p.id, p.url]));
-        photos.forEach((p) => { if (known.has(p.id)) p.url = known.get(p.id); });
+        keepUrls(state.photos, photos);
+        keepUrls(state.avatars, avatars);
       }
+      state.avatars = avatars;
       state.wishes = merge(state.wishes, wishes);
       state.photos = merge(state.photos, photos);
       state.media = merge(state.media, media);
@@ -359,12 +397,17 @@
       : "Напишіть угорі першу хотілку: куди піти, що спробувати, що побачити";
   }
 
-  const avatar = (name) => {
+  // нас двоє: чуже ім'я — це завжди партнер
+  const partnerLogin = () => Object.keys(cfg.NAMES || {}).find((k) => k !== state.me);
+  // кружечок з фото (або першою літерою); колір обідка: свій коричневий, партнера шавлієвий
+  const who = (name) => {
     if (!name) return null;
     const mine = name === author();
-    return el("span", { class: "by", title: name },
-      el("span", { class: "avatar" + (mine ? "" : " them") }, name.trim()[0].toUpperCase()), name);
+    const pic = state.avatars.find((a) => a.id === (mine ? state.me : partnerLogin()));
+    return el("span", { class: "avatar" + (mine ? "" : " them") + (pic ? " pic" : ""), title: name },
+      pic ? el("img", { src: pic.url, alt: "" }) : name.trim()[0].toUpperCase());
   };
+  const avatar = (name) => name && el("span", { class: "by", title: name }, who(name), name);
 
   function wishItem(w) {
     const c = catById(w.category);
@@ -1412,6 +1455,39 @@
     return el("div", { class: "set-section" }, el("h3", {}, title), ...children);
   }
 
+  // своя аватарка: вибрати фото або прибрати
+  function avatarPicker() {
+    const box = el("div", { class: "avatar-edit" });
+    const input = el("input", { type: "file", accept: "image/*", hidden: true });
+    const change = async (action, done) => {
+      box.classList.add("busy");
+      try {
+        await action();
+        state.avatars = await api.listAvatars();
+        renderWishesAll(); renderMedia();
+        toast(done);
+      } catch (e) { toast("Не вдалося: " + e.message); }
+      box.classList.remove("busy");
+      draw();
+    };
+    input.addEventListener("change", () => {
+      const file = input.files[0];
+      if (file) change(() => api.setAvatar(state.me, file), "Аватарку змінено 🤎");
+      input.value = "";
+    });
+    function draw() {
+      const has = state.avatars.some((a) => a.id === state.me);
+      const face = who(author());
+      face.classList.add("big");
+      box.replaceChildren(face,
+        el("button", { type: "button", class: "btn btn-soft btn-sm", onclick: () => input.click() }, has ? "📷 Інше фото" : "📷 Вибрати фото"),
+        ...(has ? [el("button", { type: "button", class: "link-btn", onclick: () => change(() => api.removeAvatar(state.me), "Аватарку прибрано") }, "Прибрати")] : []),
+        input);
+    }
+    draw();
+    return box;
+  }
+
   function openSettings() {
     // Профіль
     const nameInput = el("input", { value: author(), maxlength: 40, placeholder: "Як тебе підписувати" });
@@ -1454,7 +1530,7 @@
 
     openModal(
       el("h2", {}, "Налаштування ⚙️"),
-      section("👤 Моє ім'я", el("p", { class: "muted small" }, "Так тебе підписуватиме на хотілках, фото й фільмах (і на вже доданих теж)."),
+      section("👤 Я", avatarPicker(), el("p", { class: "muted small" }, "Так тебе підписуватиме на хотілках, фото й фільмах (і на вже доданих теж)."),
         el("div", { class: "inline-form" }, nameInput, saveName)),
       section("📱 Застосунок на телефоні", install),
       section("🌙 Тема", el("p", { class: "muted small" }, "«Авто» вмикає вечірню тему з 20:00 до 7:00. Діє на цьому пристрої."), themeSwitch()),
@@ -1638,9 +1714,6 @@
       })
     );
   }
-
-  const who = (name) => name &&
-    el("span", { class: "avatar" + (name === author() ? "" : " them"), title: name }, name.trim()[0].toUpperCase());
 
   // фільм чи серіал як квиток у кіно
   function mediaItem(m) {

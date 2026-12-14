@@ -486,6 +486,12 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
   font-size: .62rem; font-weight: 800; color: var(--chalk); background: var(--roast);
 }
 .avatar.them { background: var(--sage); }
+.avatar.pic { width: 24px; height: 24px; overflow: hidden; box-shadow: 0 0 0 2px var(--roast); margin: 0 2px; }
+.avatar.pic.them { box-shadow: 0 0 0 2px var(--sage); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.big { width: 68px; height: 68px; font-size: 1.7rem; }
+.avatar-edit { display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; }
+.avatar-edit.busy { opacity: .5; pointer-events: none; }
 .by { display: inline-flex; align-items: center; gap: .3rem; font-size: 0; }
 
 .wish-side, .wish-actions { display: flex; align-items: center; gap: .15rem; }

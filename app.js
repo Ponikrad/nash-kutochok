@@ -1455,6 +1455,95 @@
     return el("div", { class: "set-section" }, el("h3", {}, title), ...children);
   }
 
+  // кадрування аватарки: фото тягнуть пальцем, масштаб — щипком або повзунком.
+  // Повертає квадратний JPEG або null, якщо передумали
+  function cropPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const src = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(src); reject(new Error(`Не вдалося відкрити «${file.name}»`)); };
+      img.onload = () => {
+        img.alt = "";
+        const stage = el("div", { class: "crop-stage" }, img);
+        const zoom = el("input", { type: "range", min: 1, max: 4, step: 0.01, value: 1, "aria-label": "Масштаб" });
+        const cancel = el("button", { type: "button", class: "btn btn-ghost" }, "Скасувати");
+        const save = el("button", { type: "button", class: "btn btn-primary" }, "Зберегти");
+        const box = el("div", { class: "crop", role: "dialog", "aria-modal": "true", "aria-label": "Кадрування фото" },
+          el("div", { class: "crop-card" },
+            el("h2", {}, "Посунь і наблизь"), stage, zoom,
+            el("div", { class: "modal-actions" }, cancel, save)));
+        document.body.append(box);
+
+        const size = stage.clientWidth, base = size / Math.min(img.naturalWidth, img.naturalHeight);
+        let k = base, x = (size - img.naturalWidth * k) / 2, y = (size - img.naturalHeight * k) / 2;
+        // фото завжди закриває всю рамку
+        const draw = () => {
+          x = Math.min(0, Math.max(size - img.naturalWidth * k, x));
+          y = Math.min(0, Math.max(size - img.naturalHeight * k, y));
+          img.style.width = img.naturalWidth * k + "px";
+          img.style.transform = `translate(${x}px, ${y}px)`;
+        };
+        // наближення навколо точки (ax, ay)
+        const scaleTo = (z, ax = size / 2, ay = size / 2) => {
+          z = Math.min(4, Math.max(1, z));
+          const next = base * z;
+          x = ax - (ax - x) * (next / k);
+          y = ay - (ay - y) * (next / k);
+          k = next;
+          zoom.value = z;
+          draw();
+        };
+        draw();
+
+        const points = new Map();
+        const at = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+        const pinch = () => {
+          const [a, b] = [...points.values()];
+          return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        };
+        stage.addEventListener("pointerdown", (e) => { stage.setPointerCapture(e.pointerId); points.set(e.pointerId, at(e)); });
+        stage.addEventListener("pointermove", (e) => {
+          const prev = points.get(e.pointerId);
+          if (!prev) return;
+          const before = points.size === 2 && pinch(), now = at(e);
+          points.set(e.pointerId, now);
+          if (points.size === 1) { x += now.x - prev.x; y += now.y - prev.y; draw(); }
+          else if (before && before.d) {
+            const after = pinch();
+            x += after.x - before.x;
+            y += after.y - before.y;
+            scaleTo((k / base) * (after.d / before.d), after.x, after.y);
+          }
+        });
+        ["pointerup", "pointercancel"].forEach((t) => stage.addEventListener(t, (e) => points.delete(e.pointerId)));
+        stage.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const p = at(e);
+          scaleTo((k / base) * (e.deltaY < 0 ? 1.1 : 1 / 1.1), p.x, p.y);
+        }, { passive: false });
+        zoom.addEventListener("input", () => scaleTo(Number(zoom.value)));
+
+        const finish = (result) => {
+          document.removeEventListener("keydown", onKey, true);
+          box.remove();
+          URL.revokeObjectURL(src);
+          resolve(result);
+        };
+        // Escape закриває лише кадрування, а не налаштування під ним
+        const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); finish(null); } };
+        document.addEventListener("keydown", onKey, true);
+        cancel.addEventListener("click", () => finish(null));
+        save.addEventListener("click", () => {
+          const c = document.createElement("canvas");
+          c.width = c.height = 400;
+          c.getContext("2d").drawImage(img, -x / k, -y / k, size / k, size / k, 0, 0, 400, 400);
+          c.toBlob((b) => finish(b), "image/jpeg", 0.92);
+        });
+      };
+      img.src = src;
+    });
+  }
+
   // своя аватарка: вибрати фото або прибрати
   function avatarPicker() {
     const box = el("div", { class: "avatar-edit" });
@@ -1470,10 +1559,14 @@
       box.classList.remove("busy");
       draw();
     };
-    input.addEventListener("change", () => {
+    input.addEventListener("change", async () => {
       const file = input.files[0];
-      if (file) change(() => api.setAvatar(state.me, file), "Аватарку змінено 🤎");
       input.value = "";
+      if (!file) return;
+      try {
+        const cropped = await cropPhoto(file);
+        if (cropped) change(() => api.setAvatar(state.me, cropped), "Аватарку змінено 🤎");
+      } catch (e) { toast(e.message); }
     });
     function draw() {
       const has = state.avatars.some((a) => a.id === state.me);

@@ -492,6 +492,17 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
 .avatar.big { width: 68px; height: 68px; font-size: 1.7rem; }
 .avatar-edit { display: flex; align-items: center; flex-wrap: wrap; gap: .9rem; }
 .avatar-edit.busy { opacity: .5; pointer-events: none; }
+
+/* кадрування аватарки */
+.crop { position: fixed; inset: 0; z-index: 65; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgba(30, 20, 15, .72); }
+.crop-card { display: grid; justify-items: center; gap: .9rem; width: min(330px, 100%); padding: 1.1rem 1.1rem 1.2rem; border-radius: var(--r-lg); background: var(--paper); }
+.crop-card h2 { margin: 0; font: 700 1.8rem/1 var(--hand); }
+.crop-stage { position: relative; width: min(260px, 100%); aspect-ratio: 1; overflow: hidden; border-radius: 16px; touch-action: none; user-select: none; cursor: grab; }
+.crop-stage:active { cursor: grabbing; }
+.crop-stage img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.crop-stage::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #f4ead9; box-shadow: 0 0 0 200px rgba(30, 20, 15, .55); pointer-events: none; }
+.crop-card input[type="range"] { width: 100%; padding: 0; border: none; background: transparent; box-shadow: none; accent-color: var(--roast); }
+.crop-card .modal-actions { width: 100%; }
 .by { display: inline-flex; align-items: center; gap: .3rem; font-size: 0; }
 
 .wish-side, .wish-actions { display: flex; align-items: center; gap: .15rem; }

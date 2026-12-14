@@ -555,7 +555,11 @@
 
       <!-- Фотоальбом -->
       <section id="tab-photos" class="panel" hidden>
-        <h2 class="hand page-title">Наш альбом</h2>
+        <h2 class="hand page-title" id="photo-title">Наш альбом</h2>
+        <div class="seg" id="photo-view">
+          <button type="button" data-v="album" class="active">Альбом</button>
+          <button type="button" data-v="story">Наша історія</button>
+        </div>
         <form id="photo-form" class="card add-card">
           <div class="sheet-head"><h3>Нове фото</h3><button type="button" class="icon-btn sheet-close" aria-label="Закрити">✕</button></div>
           <label class="file-drop">
@@ -572,6 +576,10 @@
         </form>
         <div id="photo-grid" class="photo-grid"></div>
         <p id="photo-empty" class="empty" hidden>Тут поки порожньо. Додайте перше спільне фото 📷</p>
+        <div id="story" class="story" hidden>
+          <ol id="story-list"></ol>
+          <button id="story-add" type="button" class="btn btn-soft">+ Додати нашу подію</button>
+        </div>
         <button type="button" class="fab" data-form="photo-form" aria-label="Додати фото"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       </section>
     </main>

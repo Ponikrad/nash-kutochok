@@ -729,7 +729,7 @@ html[data-theme="dark"] .bean.on path { stroke: #241a14; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1.4rem 1.1rem; padding: 1rem .9rem; overflow: hidden; }
 .photo-grid > * { min-width: 0; }
 .polaroid { margin: 0; padding: .6rem .6rem .4rem; cursor: pointer; transition: transform .2s; }
-.polaroid, .mem {
+.polaroid, .mem, .st-paper {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .3 -.04'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   position: relative; color: #2a1c15; border-radius: 2px 5px 3px 4px;
   background: var(--grain), linear-gradient(155deg, #fdf8ed 0%, #f6edda 60%, #efe3cb 100%);
@@ -779,6 +779,63 @@ html[data-theme="dark"] .bean.on path { stroke: #241a14; }
 .lb-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .9rem 1.1rem; flex-wrap: wrap; }
 .lb-caption { font: 700 1.7rem var(--hand); }
 .lb-actions { display: flex; gap: .5rem; }
+
+/* ============================================================
+   НАША ІСТОРІЯ
+   ============================================================ */
+.board-stats .stat-link { background: none; border: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#photo-view { justify-self: start; margin-bottom: .6rem; }
+.story-on #photo-grid, .story-on #photo-empty, .story-on .fab { display: none; }
+.story { display: grid; gap: 1.2rem; justify-items: center; }
+#story-list {
+  --rail: 2.5rem;
+  list-style: none; margin: 0; padding: .2rem 0 0 var(--rail); width: min(460px, 100%); position: relative; display: grid; gap: 1.3rem;
+}
+#story-list::before {
+  content: ""; position: absolute; left: 13px; top: .4rem; bottom: .4rem; width: 4px; border-radius: 4px;
+  background: repeating-linear-gradient(155deg, var(--latte) 0 6px, var(--line) 6px 10px);
+}
+.st-month { position: relative; justify-self: start; margin-left: calc(-1 * var(--rail)); padding: .1rem .85rem .2rem; border-radius: 999px; background: var(--roast); color: var(--chalk); font: 700 1.25rem var(--hand); }
+.st-month::first-letter { text-transform: uppercase; }
+.st-item { position: relative; display: grid; gap: .35rem; min-width: 0; }
+.st-knot { position: absolute; left: calc(-1 * var(--rail) + 1px); top: -.15rem; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--roast); font-size: 1.05rem; }
+.st-knot svg { width: 22px; height: 22px; }
+.st-knot ellipse { fill: #7a5236; }
+.st-knot path { fill: none; stroke: #f4ead9; stroke-width: 1.4; stroke-linecap: round; }
+.st-knot.heart { box-shadow: 0 0 0 2px var(--latte); }
+.st-when { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+.st-when span { font: 700 1.3rem/1.1 var(--hand); color: var(--roast); }
+.st-when small { font-size: .75rem; color: var(--muted); }
+.st-paper { padding: .55rem .55rem .5rem; display: grid; gap: .2rem; min-width: 0; transform: rotate(-.7deg); }
+.st-item:nth-child(even) .st-paper { transform: rotate(.8deg); }
+.st-paper:not(.note)::before { content: ""; position: absolute; z-index: 1; top: -9px; left: calc(50% - 28px); width: 56px; height: 18px; transform: rotate(-3deg); background: repeating-linear-gradient(115deg, rgba(194, 155, 114, .8) 0 6px, rgba(214, 182, 145, .75) 6px 12px); }
+.st-img { border: none; padding: 0; background: #efe4d1; cursor: pointer; display: block; width: 100%; aspect-ratio: 16 / 10; }
+.st-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-more { position: absolute; right: .9rem; top: .9rem; background: rgba(42, 28, 21, .75); color: #f4ead9; font: 700 .75rem var(--ui); padding: .1rem .45rem; border-radius: 999px; }
+.st-title { font: 700 1.5rem/1.1 var(--hand); word-break: break-word; }
+.st-text { margin: 0; font: 500 1.15rem/1.15 var(--hand); color: #6b4a33; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.st-fan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.st-fan .st-paper { padding: .35rem .35rem .9rem; }
+.st-fan .st-paper::before { display: none; }
+.st-fan .st-paper:nth-child(2) { transform: rotate(2deg); }
+.st-fan .st-img { aspect-ratio: 1; }
+.st-film { display: grid; grid-template-columns: 46px minmax(0, 1fr); background: var(--paper); border-radius: 12px; overflow: hidden; }
+.st-stub { display: grid; place-items: center; font-size: 1.3rem; background: var(--foam); border-right: 2px dashed var(--latte); }
+.st-film > div { padding: .5rem .7rem; display: grid; gap: .15rem; word-break: break-word; }
+.st-rate { display: flex; align-items: center; gap: .4rem; }
+.st-rate .bean { width: 20px; height: 20px; }
+.st-rate .bean svg { width: 16px; height: 16px; }
+.st-mile, .st-start { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: .7rem .9rem; border-radius: var(--r); background: var(--foam); }
+.st-mile b { font: 700 1.6rem/1.1 var(--hand); word-break: break-word; }
+.st-start { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 1.1rem; background: #2c1e17; color: #f4ead9; box-shadow: inset 0 0 0 5px #2c1e17, inset 0 0 0 6px rgba(244, 234, 217, .25); }
+.st-start b { font: 700 2.1rem/1.1 var(--hand); }
+.st-start span { font-size: .85rem; color: #d9c5a8; }
+.st-today { display: grid; }
+.st-today b { font: 700 1.9rem/1 var(--hand); }
+.st-today span { font-size: .85rem; color: var(--muted); }
+.st-ahead { display: grid; gap: .1rem; text-align: left; padding: .55rem .8rem; border: 1.5px dashed var(--latte); border-radius: var(--r); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.st-ahead span { font: 700 1.15rem/1 var(--hand); color: var(--roast); }
+.st-ahead b { font-weight: 600; font-size: .9rem; word-break: break-word; }
 
 /* ============================================================
    СЕЗОНИ (html[data-season] ставить app.js, по три місяці)

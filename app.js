@@ -826,6 +826,7 @@
     ));
     $("#cal-upcoming-box").hidden = up.length === 0;
     renderDatesList();
+    renderStory();
   }
 
   const shiftMonth = (n) => { state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + n, 1); renderCalendar(); };
@@ -857,6 +858,107 @@
     } catch (ex) { toast("Не вдалося: " + ex.message); }
     finally { btn.disabled = false; }
   });
+
+  // =====================================================
+  // НАША ІСТОРІЯ: нитка від початку до сьогодні й трохи наперед
+  // =====================================================
+  let storyOpen = false;
+  const dayNum = (day) => Math.round((parseYmd(day) - parseYmd(cfg.TOGETHER_SINCE)) / 86400000);
+
+  function storyEvents() {
+    const t = today(), since = cfg.TOGETHER_SINCE, list = [];
+    state.wishes.forEach((w) => {
+      if (w.done && w.done_at) list.push({ day: doneDayOf(w), type: "wish", w, photos: state.photos.filter((p) => p.wish_id === w.id) });
+    });
+    state.media.forEach((m) => {
+      if (m.status === "watched" && m.watched_at) list.push({ day: ymd(new Date(m.watched_at)), type: "film", m });
+    });
+    // фото з альбому без хотілки, по днях
+    const loose = {};
+    state.photos.forEach((p) => {
+      const w = p.wish_id && state.wishes.find((x) => x.id === p.wish_id);
+      if (!(w && w.done) && p.taken_on) (loose[p.taken_on] ||= []).push(p);
+    });
+    Object.entries(loose).forEach(([day, photos]) => list.push({ day, type: "photos", photos }));
+    // віхи: річниці та разові дати, що вже минули
+    state.dates.forEach((d) => {
+      if ((d.kind === "anniversary" || !d.yearly) && d.date <= t && d.date !== since) list.push({ day: d.date, type: "mile", d });
+    });
+    if (since) list.push({ day: since, type: "start" });
+    return list.sort((a, b) => a.day.localeCompare(b.day) || (b.type === "start") - (a.type === "start"));
+  }
+
+  function knot(heart) {
+    const k = el("span", { class: "st-knot" + (heart ? " heart" : ""), "aria-hidden": "true" });
+    if (heart) k.textContent = "♥";
+    else k.innerHTML = BEAN;
+    return k;
+  }
+
+  function storyCard(e) {
+    const shot = (p) => el("button", { type: "button", class: "st-img", "aria-label": p.caption || "Відкрити фото", onclick: () => openLightbox(p) },
+      el("img", { src: p.url, alt: "", loading: "lazy" }));
+    if (e.type === "start") return el("div", { class: "st-start" },
+      el("b", {}, "Тут усе почалося"), el("span", {}, fmtDate(e.day)));
+    if (e.type === "mile") return el("div", { class: "st-mile" },
+      el("b", {}, e.d.title),
+      el("button", { type: "button", class: "icon-btn", "aria-label": "Видалити подію", onclick: () => removeDate(e.d) }, "✕"));
+    if (e.type === "film") {
+      const ratings = Object.entries(e.m.ratings || {}).filter(([, v]) => v);
+      return el("div", { class: "st-film" },
+        el("span", { class: "st-stub", "aria-hidden": "true" }, e.m.kind === "series" ? "📺" : "🎬"),
+        el("div", {}, el("b", {}, e.m.title),
+          ratings.map(([k, v]) => el("div", { class: "st-rate" }, who(k === state.me ? author() : displayName(k)), beans(v)))));
+    }
+    if (e.type === "photos") return e.photos.length === 1
+      ? el("div", { class: "st-paper" }, shot(e.photos[0]), e.photos[0].caption && el("div", { class: "st-title" }, e.photos[0].caption))
+      : el("div", { class: "st-fan" }, e.photos.slice(0, 3).map((p) => el("div", { class: "st-paper" }, shot(p))));
+    const { w, photos } = e;
+    return el("div", { class: "st-paper" + (photos.length ? "" : " note") },
+      photos.length > 0 && shot(photos[0]),
+      photos.length > 1 && el("span", { class: "st-more" }, `+${photos.length - 1}`),
+      el("div", { class: "st-title" }, photos.length ? w.title : `${catById(w.category).icon} ${w.title}`),
+      w.memory_text && el("p", { class: "st-text" }, w.memory_text));
+  }
+
+  function renderStory() {
+    if (!storyOpen) return;
+    const t = today(), out = [];
+    let month = "";
+    const nice = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" });
+    storyEvents().forEach((e) => {
+      const m = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(parseYmd(e.day));
+      if (m !== month) { month = m; out.push(el("li", { class: "st-month" }, m)); }
+      const n = cfg.TOGETHER_SINCE ? dayNum(e.day) : 0;
+      out.push(el("li", { class: "st-item is-" + e.type },
+        knot(e.type === "start" || e.type === "mile"),
+        e.type !== "start" && el("div", { class: "st-when" }, el("span", {}, nice.format(parseYmd(e.day))), n > 0 && el("small", {}, `день ${n}`)),
+        storyCard(e)));
+    });
+    out.push(el("li", { class: "st-item is-now" }, knot(true),
+      el("div", { class: "st-today" }, el("b", {}, "Сьогодні"),
+        cfg.TOGETHER_SINCE && el("span", {}, `${dayNum(t)} ${plural(dayNum(t), "день", "дні", "днів")} разом, далі буде`))));
+    state.wishes.filter((w) => !w.done && w.planned_for && w.planned_for >= t)
+      .sort((a, b) => a.planned_for.localeCompare(b.planned_for)).slice(0, 3)
+      .forEach((w) => out.push(el("li", { class: "st-item is-ahead" }, knot(),
+        el("button", { type: "button", class: "st-ahead", onclick: () => goToDay(w.planned_for) },
+          el("span", {}, fmtDay(w.planned_for)), el("b", {}, `${catById(w.category).icon} ${w.title}`)))));
+    $("#story-list").replaceChildren(...out);
+  }
+
+  function showStory(on) {
+    storyOpen = on;
+    document.querySelectorAll("#photo-view button").forEach((b) => b.classList.toggle("active", (b.dataset.v === "story") === on));
+    $("#tab-photos").classList.toggle("story-on", on);
+    $("#photo-title").textContent = on ? "Наша історія" : "Наш альбом";
+    $("#story").hidden = !on;
+    renderStory();
+  }
+  document.querySelectorAll("#photo-view button").forEach((b) => b.addEventListener("click", () => showStory(b.dataset.v === "story")));
+  $("#story-add").addEventListener("click", () => openDateModal(today(), {
+    heading: "Подія для історії ♥", placeholder: "Наприклад: перше побачення", yearly: false, kind: "other",
+    hint: "З'явиться в історії на свою дату.",
+  }));
 
   // =====================================================
   // ВАЖЛИВІ ДАТИ
@@ -932,11 +1034,11 @@
     $("#dates-empty").hidden = list.length > 0;
   }
 
-  function openDateModal(day) {
-    const title = el("input", { placeholder: "Наприклад: День народження мами", maxlength: 100 });
+  function openDateModal(day, preset = {}) {
+    const title = el("input", { placeholder: preset.placeholder || "Наприклад: День народження мами", maxlength: 100 });
     const date = el("input", { type: "date", value: day || state.calSel });
-    const kind = el("select", {}, DATE_KINDS.map((k) => el("option", { value: k.id }, `${k.icon} ${k.label}`)));
-    const yearly = el("input", { type: "checkbox", checked: true });
+    const kind = el("select", {}, DATE_KINDS.map((k) => el("option", { value: k.id, selected: k.id === preset.kind }, `${k.icon} ${k.label}`)));
+    const yearly = el("input", { type: "checkbox", checked: preset.yearly !== false });
     const save = el("button", { type: "button", class: "btn btn-primary" }, "Зберегти");
     save.addEventListener("click", async () => {
       if (!title.value.trim() || !date.value) return toast("Вкажи назву і дату");
@@ -953,11 +1055,11 @@
       } catch (e) { toast("Не вдалося: " + e.message); save.disabled = false; }
     });
     openModal(
-      el("h2", {}, "Важлива дата ⭐"),
+      el("h2", {}, preset.heading || "Важлива дата ⭐"),
       title,
       el("div", { class: "row" }, date, kind),
       el("label", { class: "check-row" }, yearly, "Повторювати щороку"),
-      el("p", { class: "muted small" }, "Для дня народження вкажи рік народження, і сайт порахує, скільки виповнюється."),
+      el("p", { class: "muted small" }, preset.hint || "Для дня народження вкажи рік народження, і сайт порахує, скільки виповнюється."),
       el("div", { class: "modal-actions" },
         el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"), save)
     );
@@ -1264,7 +1366,10 @@
     const days = togetherDays();
     const stat = (n, label) => el("div", {}, el("b", {}, n), label);
     $("#board-stats").replaceChildren(...[
-      days !== null && stat(days, plural(days, "день разом", "дні разом", "днів разом")),
+      days !== null && el("button", { type: "button", class: "stat-link", onclick: () => {
+        document.querySelector('.tab[data-tab="photos"]').click();
+        showStory(true);
+      } }, el("b", {}, days), plural(days, "день разом ›", "дні разом ›", "днів разом ›")),
       stat(state.wishes.filter((w) => !w.done).length, "хочемо"),
       stat(state.wishes.filter((w) => w.done).length, "здійснили"),
       days === null && stat(state.photos.length, "фото"),
@@ -1791,6 +1896,7 @@
       watching: "Зараз нічого не дивитесь",
       watched: "Тут з'являться переглянуті фільми з вашими оцінками",
     }[state.mStatus];
+    renderStory();
   }
 
   // оцінка кавовими зернятками (без onSet — лише показ)

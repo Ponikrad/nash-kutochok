@@ -159,14 +159,14 @@ textarea { resize: vertical; }
 
 /* Джек: загальне */
 #pet-jack { transform: translate(62px, 138px); }
-.pet-scene .shadow { fill:rgba(0,0,0,.45); transition: transform .3s; transform-box:fill-box; transform-origin:center; }
+.pet-scene .shadow { transition: transform .3s; transform-box:fill-box; transform-origin:center; }
 .pet-scene[data-pose=sit] .shadow { transform:scaleX(.8); }
 .pet-scene[data-pose=sleep] .shadow { transform:scaleX(1.15); }
-.pet-scene .pose { opacity:0; transform:scale(.9); transition:opacity .2s, transform .2s; pointer-events:none; }
+/* зміна пози: стара сплющується й гасне, нова пружно виростає */
+.pet-scene .pose { opacity:0; transform:scale(1.12,.82); transition:opacity .16s, transform .4s cubic-bezier(.3,1.7,.5,1); pointer-events:none; }
 .pet-scene[data-pose=side] .pose-side, .pet-scene[data-pose=sit] .pose-sit, .pet-scene[data-pose=sleep] .pose-sleep { opacity:1; transform:none; }
-.pet-scene .jhop { }
 .pet-scene.react .jhop { animation: hop2 .6s ease-out; }
-@keyframes hop2 { 35% { transform:translateY(-15px); } 65% { transform:translateY(0); } 80% { transform:translateY(-4px); } }
+@keyframes hop2 { 12% { transform:scale(1.14,.86); } 38% { transform:translateY(-15px) scale(.93,1.08); } 66% { transform:translateY(0) scale(1.1,.9); } 82% { transform:translateY(-4px); } }
 .pet-scene .fx { opacity:0; }
 .pet-scene .love { fill:#e8b9a6; transform-box:fill-box; transform-origin:center; }
 .pet-scene .say { font:700 15px var(--hand); fill:var(--chalk); text-anchor:middle; }
@@ -174,7 +174,6 @@ textarea { resize: vertical; }
 @keyframes fx { 0% { opacity:0; transform:translateY(0) scale(.6); } 20% { opacity:1; } 100% { opacity:0; transform:translateY(-24px) scale(1.05); } }
 
 /* ---- бокова поза (колесо, ходьба) ---- */
-.pet-scene .paw { fill: #e2bfb2; }
 .pet-scene .stripe { fill: none; stroke: #45403e; stroke-width: 2.6; stroke-linecap: round; opacity: .85; }
 .pet-scene .sheen { fill: rgba(255, 255, 255, .22); }
 .pet-scene .neck { fill: none; stroke: rgba(40, 34, 32, .35); stroke-width: 2.2; stroke-linecap: round; }
@@ -197,32 +196,34 @@ textarea { resize: vertical; }
 .pet-scene[data-mode=walk] .lb { animation: leg .32s ease-in-out infinite alternate-reverse; }
 .pet-scene[data-mode=walk] .ham-bob { animation: bob .32s ease-in-out infinite alternate; }
 @keyframes leg { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
-@keyframes bob { to { transform: translateY(-1.6px); } }
+@keyframes bob { from { transform: scale(1.03,.97); } to { transform: translateY(-1.8px) scale(.98,1.02); } }
+.pet-scene[data-mode=run] .tail { animation: wag .18s ease-in-out infinite alternate; }
+.pet-scene .tail { transform-box: fill-box; transform-origin: right center; }
+@keyframes wag { from { transform: rotate(-16deg); } to { transform: rotate(14deg); } }
 .pet-scene[data-mode=hop] .ham-hop { animation: hop .65s ease-in-out; }
 @keyframes hop { 50% { transform: translateY(-17px); } }
 
 .pet-scene .ham-lean { transform-origin: 80% 100%; }
 .pet-scene .whisk { transform-origin: left center; }
-@keyframes twitch { to { transform: rotate(-7deg); } }
-
-
 /* ---- поза «сидить» ---- */
 .pet-scene .sit-body, .pet-scene .arms, .pet-scene .sit-head, .pet-scene .sit-headpos, .pet-scene .cheekL, .pet-scene .cheekR, .pet-scene .eye2, .pet-scene .seed, .pet-scene .mouthgrp, .pet-scene .husk { transform-box:fill-box; }
-.pet-scene .pawp { fill:#e8c3b5; }
-.pet-scene .armfur { fill:#8f8a88; }
+.pet-scene .rimlight { fill:none; stroke:rgba(255,238,216,.6); stroke-width:1.2; stroke-linecap:round; }
+.pet-scene .contour { fill:none; stroke:rgba(35,26,22,.4); stroke-width:1.8; stroke-linecap:round; }
+.pet-scene .toes { fill:none; stroke:rgba(150,100,90,.75); stroke-width:.6; stroke-linecap:round; }
 .pet-scene .eye2 { transform-origin:center; animation:blink 4.6s infinite; }
 .pet-scene .stripe2 { fill:#45403e; opacity:.8; }
+.pet-scene .stripe2.line { fill:none; stroke:#45403e; stroke-width:2.6; stroke-linecap:round; }
 .pet-scene .nose2 { fill:#d9a39a; }
 .pet-scene .mouth2 { fill:none; stroke:#6b5551; stroke-width:.55; stroke-linecap:round; }
 .pet-scene .whisk2 { fill:none; stroke:rgba(255,255,255,.55); stroke-width:.45; stroke-linecap:round; }
 .pet-scene .seed { transform-origin:center; opacity:0; transition:opacity .2s; }
 .pet-scene .seed-b { fill:#3d342e; } .pet-scene .seed-s { fill:none; stroke:#d8cfc0; stroke-width:.9; stroke-linecap:round; opacity:.8; }
-.pet-scene .husk circle { fill:#3d342e; opacity:0; }
+.pet-scene .husk ellipse { opacity:0; }
 .pet-scene .sit-body { transform-origin:0 0; transition:transform .4s; }
 .pet-scene .sit-headpos { transition:transform .4s; }
 .pet-scene .sit-head { transform-origin:0px -37px; transform-box:view-box; }
 .pet-scene .arms { transition:transform .3s; transform:translateY(7px); }
-.pet-scene[data-mode=eat] .arms { transform:translateY(0); }
+.pet-scene[data-mode=eat] .arms { transform:translateY(0); animation:bite .3s ease-in-out infinite alternate; }
 .pet-scene[data-mode=eat] .seed { opacity:1; animation:turn .32s ease-in-out infinite alternate; }
 @keyframes turn { to { transform:rotate(9deg); } }
 .pet-scene[data-mode=eat] .mouthgrp { animation:chew .15s ease-in-out infinite alternate; }
@@ -231,9 +232,10 @@ textarea { resize: vertical; }
 .pet-scene[data-mode=eat] .cheekL, .pet-scene[data-mode=eat] .cheekR { animation:stuff .5s ease-in-out infinite alternate; }
 @keyframes stuff { to { transform:scale(1.1,1.06); } }
 .pet-scene.stuffed .cheekL { transform:scale(1.2,1.12); } .pet-scene.stuffed .cheekR { transform:scale(1.2,1.12); }
-.pet-scene[data-mode=eat] .husk circle { animation:fall 1s ease-in infinite; }
-.pet-scene[data-mode=eat] .husk circle:nth-child(2) { animation-delay:.35s; } .pet-scene[data-mode=eat] .husk circle:nth-child(3) { animation-delay:.7s; }
-@keyframes fall { 0% { opacity:1; transform:translate(0,0); } 100% { opacity:0; transform:translate(var(--dx,2px),20px); } }
+.pet-scene[data-mode=eat] .husk ellipse { animation:fall 1s ease-in infinite; }
+.pet-scene[data-mode=eat] .husk ellipse:nth-child(2) { animation-delay:.2s; } .pet-scene[data-mode=eat] .husk ellipse:nth-child(3) { animation-delay:.4s; }
+.pet-scene[data-mode=eat] .husk ellipse:nth-child(4) { animation-delay:.6s; } .pet-scene[data-mode=eat] .husk ellipse:nth-child(5) { animation-delay:.8s; }
+@keyframes fall { 0% { opacity:1; transform:translate(0,0); } 80% { opacity:1; } 100% { opacity:0; transform:translate(var(--dx,2px),29px); } }
 .pet-scene[data-mode=wash] .arms { animation:wash .46s ease-in-out infinite alternate; }
 @keyframes wash { from { transform:translate(0,-10px); } to { transform:translate(0,-16px); } }
 .pet-scene[data-mode=wash] .sit-head { animation:nod .46s ease-in-out infinite alternate; }
@@ -249,6 +251,56 @@ textarea { resize: vertical; }
 .pet-scene .eyes-look { transition:transform .3s; }
 .pet-scene[data-mode=look] .eyes-look, .pet-scene[data-mode=stand] .eyes-look { animation:darts 3.4s ease-in-out infinite; }
 @keyframes darts { 0%,100% { transform:translateX(-1px); } 50% { transform:translateX(1px); } }
+
+/* носик нюхає, вуса ворушаться */
+.pet-scene .nose2, .pet-scene .whisk2 { transform-box:fill-box; transform-origin:center; }
+.pet-scene[data-pose=sit] .nose2 { animation:sniff 2.4s ease-in-out infinite; }
+.pet-scene[data-pose=sit] .whisk2 { animation:whisk 2.4s ease-in-out infinite; }
+@keyframes sniff { 0%,60%,72%,84%,100% { transform:scale(1); } 66%,78% { transform:translateY(-.5px) scale(1.2,.84); } }
+@keyframes whisk { 0%,60%,72%,84%,100% { transform:scaleY(1); } 66%,78% { transform:scaleY(.82); } }
+.pet-scene .ear-tw.late { animation-delay:3.2s; }
+.pet-scene[data-mode=idle] .sit-head { animation:tilt 4s ease-in-out infinite; }
+@keyframes tilt { 0%,30%,100% { transform:rotate(0); } 45%,75% { transform:rotate(7deg); } }
+
+/* насінинка меншає, поки її гризуть */
+.pet-scene .seed-eat { transform-box:fill-box; transform-origin:center; }
+.pet-scene[data-mode=eat] .seed-eat { animation:nibble 4.5s steps(6, end) forwards; }
+@keyframes nibble { to { transform:scale(.4); } }
+@keyframes bite { to { transform:translateY(-1.5px); } }
+
+/* заплющені очі */
+.pet-scene .lid { fill:none; stroke:#2a1c15; stroke-width:1; stroke-linecap:round; opacity:0; }
+.pet-scene .lid.show { opacity:1; }
+.pet-scene[data-mode=wash] .lid, .pet-scene[data-mode=yawn] .lid, .pet-scene[data-mode=scratch] .lid-r { opacity:1; }
+.pet-scene[data-mode=wash] .eye-l, .pet-scene[data-mode=wash] .eye-r, .pet-scene[data-mode=yawn] .eye-l,
+.pet-scene[data-mode=yawn] .eye-r, .pet-scene[data-mode=scratch] .eye-r { opacity:0; }
+
+/* позіхає й потягується */
+.pet-scene .yawn { opacity:0; transform-box:fill-box; transform-origin:center top; }
+.pet-scene .arm { transform-box:fill-box; transform-origin:center; }
+.pet-scene[data-mode=yawn] .yawn { animation:yawn 2.6s ease-in-out both; }
+.pet-scene[data-mode=yawn] .mouth2 { opacity:0; }
+.pet-scene[data-mode=yawn] .sit-head { animation:yawnhead 2.6s ease-in-out both; }
+.pet-scene[data-mode=yawn] .sit-body { transform:scale(.96,1.08); }
+.pet-scene[data-mode=yawn] .sit-headpos { transform:translateY(-3px); }
+.pet-scene[data-mode=yawn] .arm-l { animation:stretch-l 2.6s ease-in-out both; }
+.pet-scene[data-mode=yawn] .arm-r { animation:stretch-r 2.6s ease-in-out both; }
+@keyframes yawn { 0%,100% { opacity:0; transform:scale(.2); } 20% { opacity:1; transform:scale(.7); } 45%,72% { opacity:1; transform:scale(1.15,1.2); } }
+@keyframes yawnhead { 0%,100% { transform:none; } 40%,72% { transform:translateY(-2.5px) rotate(-7deg); } }
+@keyframes stretch-l { 0%,100% { transform:none; } 40%,72% { transform:translate(-9px,-13px) rotate(42deg); } }
+@keyframes stretch-r { 0%,100% { transform:none; } 40%,72% { transform:translate(9px,-13px) rotate(-42deg); } }
+
+/* чухає вушко задньою лапкою */
+.pet-scene .scratch { opacity:0; transition:opacity .15s; }
+.pet-scene .scratch-leg { transform-origin:9px -8px; }
+.pet-scene .flick { fill:none; stroke:var(--chalk); stroke-width:1.2; stroke-linecap:round; opacity:.8; }
+.pet-scene[data-mode=scratch] .scratch { opacity:1; }
+.pet-scene[data-mode=scratch] .foot-r { opacity:0; }
+.pet-scene[data-mode=scratch] .scratch-leg { animation:scratch .11s ease-in-out infinite alternate; }
+.pet-scene[data-mode=scratch] .flick { animation:tw .22s linear infinite; }
+.pet-scene[data-mode=scratch] .sit-head { animation:lean-ear .22s ease-in-out infinite alternate; }
+@keyframes scratch { from { transform:rotate(-5deg); } to { transform:rotate(4deg); } }
+@keyframes lean-ear { from { transform:rotate(8deg); } to { transform:rotate(11deg); } }
 
 /* ---- поза «спить» ---- */
 .pet-scene .cushion { fill:#7a5a44; stroke:#9b7452; stroke-width:1.2; }
@@ -268,6 +320,17 @@ textarea { resize: vertical; }
   font: 700 1.25rem var(--hand); color: var(--latte); background: none; border: none; padding: 0; cursor: pointer;
   text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
 }
+
+/* маленький Джек у куточку дошки, коли є плани */
+.board-foot { position: relative; }
+.pet.corner { position: absolute; right: -.75rem; bottom: -.55rem; width: 100px; margin: 0; }
+.pet.corner .pet-foot, .pet.corner .set { display: none; }
+.pet.corner .say { transform: translateX(-34px); }
+.board-foot.has-pet { min-height: 76px; }
+@media (min-width: 761px) { .board-foot.has-pet { padding-right: 104px; } }
+.board-foot.has-pet .board-dice { position: relative; z-index: 1; }
+@media (max-width: 370px) { .pet.corner { width: 88px; } }
+@media (max-width: 340px) { .pet.corner { width: 68px; } .board-foot.has-pet .board-dice { font-size: .8rem; padding-left: .7rem; padding-right: .7rem; } }
 
 .board-foot {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .7rem;

@@ -740,17 +740,19 @@
   // Дошка: привітання, найближчі плани і дати, маленька статистика
   function renderBanner() { renderBoard(); }
 
-  // Джек 🐹: вдень біжить у колесі, їсть насіння, вмивається й роззирається; з 20:00 до 7:00 спить. Дотик: реакція.
+  // Джек 🐹: вдень біжить у колесі, їсть насіння, вмивається, чухається й позіхає; з 20:00 до 7:00 спить. Дотик: реакція.
+  // Коли є плани, великої сцени немає: маленький Джек сидить у куточку дошки.
   const isNight = () => { const h = new Date().getHours(); return h >= 20 || h < 7; };
-  let petStarted = false;
-  function startPet() {
-    if (petStarted) return;
-    petStarted = true;
+  let pet = null;
+  function startPet(corner) {
+    if (pet) return pet.setCorner(corner);
+    const box = $("#board-pet"), foot = document.querySelector(".board-foot");
     const scene = document.querySelector(".pet-scene");
     const mv = $("#pet-jack"), flip = scene.querySelector(".ham-flip"), wheel = $("#pet-wheel"), say = $("#pet-say");
     const POS = { wheel: [62, 138], out: [124, 150], sit: [160, 150], sleep: [236, 150] };
+    const VIEW = { full: "0 0 330 160", corner: "122 80 76 74" };
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let epoch = 0, target = 0, spd = 0, ang = 0, last = 0, raf = 0;
+    let isCorner = corner, epoch = 0, target = 0, spd = 0, ang = 0, last = 0, raf = 0;
     const CANCEL = {};
     const wait = (ms) => { const t = epoch; return new Promise((res, rej) => setTimeout(() => (t === epoch ? res() : rej(CANCEL)), ms)); };
     const place = ([x, y], ms = 0, ease = "linear") => {
@@ -775,12 +777,28 @@
       if (target && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
     };
 
+    async function sleepTillMorning(at) {
+      setTime("night"); mode(""); face(false); scene.classList.remove("stuffed"); pose("sleep"); place(at);
+      while (isNight()) await wait(30000);
+      setTime("day");
+    }
+
+    // те, що Джек робить сидячи (спільне для сцени й куточка)
+    async function sitAround() {
+      mode("look"); await wait(1800);
+      mode("eat"); await wait(4500);
+      scene.classList.add("stuffed"); mode("wash"); await wait(2700);
+      mode("idle"); await wait(1200);
+      mode("scratch"); await wait(1900);
+      mode("stand"); await wait(3400);
+      mode("yawn"); await wait(2600);
+    }
+
     async function lifeLoop() {
       for (;;) {
         if (isNight()) {
-          setTime("night"); mode(""); face(false); scene.classList.remove("stuffed"); pose("sleep"); place(POS.sleep);
-          while (isNight()) await wait(30000);
-          setTime("day"); pose("side"); place(POS.wheel);
+          await sleepTillMorning(POS.sleep);
+          pose("side"); place(POS.wheel);
           await wait(600);
         }
         setTime("day"); scene.classList.remove("stuffed"); pose("side"); face(false); place(POS.wheel);
@@ -788,14 +806,36 @@
         mode("hop"); place(POS.out, 650, "ease-out"); await wait(700);
         mode("walk"); place(POS.sit, 1500); await wait(1500);
         mode(""); await wait(250);
-        pose("sit"); mode("look"); await wait(1500);
-        mode("eat"); await wait(4500);
-        scene.classList.add("stuffed"); mode("wash"); await wait(2700);
-        mode("stand"); await wait(3400);
+        pose("sit"); await sitAround();
         mode(""); pose("side"); face(true); await wait(350);
         mode("walk"); place(POS.out, 1500); await wait(1500);
         face(false); mode("hop"); place(POS.wheel, 650, "ease-in"); await wait(700);
       }
+    }
+
+    async function cornerLoop() {
+      for (;;) {
+        if (isNight()) await sleepTillMorning(POS.sit);
+        setTime("day"); scene.classList.remove("stuffed"); pose("sit"); place(POS.sit);
+        mode("idle"); await wait(2500);
+        await sitAround();
+        mode("idle"); await wait(5000);
+      }
+    }
+
+    function start() {
+      epoch++;
+      scene.setAttribute("viewBox", isCorner ? VIEW.corner : VIEW.full);
+      box.classList.toggle("corner", isCorner);
+      foot.classList.toggle("has-pet", isCorner);
+      if (isCorner) foot.append(box); else foot.before(box);
+      mode(""); face(false); scene.classList.remove("stuffed");
+      if (reduced) {
+        const night = isNight();
+        setTime(night ? "night" : "day"); pose(night ? "sleep" : "sit"); place(night && !isCorner ? POS.sleep : POS.sit);
+        return;
+      }
+      (isCorner ? cornerLoop() : lifeLoop()).catch((e) => { if (e !== CANCEL) console.error(e); });
     }
 
     scene.addEventListener("click", () => {
@@ -805,14 +845,10 @@
       setTimeout(() => scene.classList.remove("react"), 1400);
       if (navigator.vibrate) navigator.vibrate(12);
     });
-
     $("#pet-plan").addEventListener("click", () => goToDay(today()));
-    if (reduced) {
-      const night = isNight();
-      setTime(night ? "night" : "day"); mode(""); pose(night ? "sleep" : "sit"); place(night ? POS.sleep : POS.sit);
-      return;
-    }
-    lifeLoop().catch((e) => { if (e !== CANCEL) console.error(e); });
+
+    pet = { setCorner(c) { if (c !== isCorner) { isCorner = c; start(); } } };
+    start();
   }
 
   function greeting() {
@@ -846,7 +882,7 @@
         el("span", { class: "next-when" }, whenText(i.day)),
         el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, i.note) : null))));
     $("#board-next").hidden = items.length === 0;
-    $("#board-pet").hidden = items.length > 0;
+    $("#board-pet").hidden = false;
     if (!items.length) {
       const lines = [
         "Планів поки немає, тож Джек тренується за вас",
@@ -856,8 +892,8 @@
       $("#pet-line").textContent = isNight()
         ? "Джек уже спить. Може, запланувати щось на завтра?"
         : lines[Math.floor(Date.now() / 86400000) % lines.length];
-      startPet();
     }
+    startPet(items.length > 0);
 
     const days = togetherDays();
     const stat = (n, label) => el("div", {}, el("b", {}, n), label);

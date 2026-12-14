@@ -119,16 +119,39 @@
           <div id="board-pet" class="pet" hidden>
             <svg class="pet-scene" viewBox="0 0 330 160" data-time="day" data-pose="side" data-mode="run" aria-hidden="true">
               <defs>
-                            <radialGradient id="hFur" cx="38%" cy="22%" r="80%">
-                              <stop offset="0" stop-color="#c9c5c2"/>
-                              <stop offset=".45" stop-color="#9b9694"/>
-                              <stop offset=".85" stop-color="#6e6967"/>
-                              <stop offset="1" stop-color="#57524f"/>
+                            <radialGradient id="hFur" cx="40%" cy="24%" r="80%">
+                              <stop offset="0" stop-color="#d8d3cf"/>
+                              <stop offset=".4" stop-color="#a7a19e"/>
+                              <stop offset=".78" stop-color="#77716e"/>
+                              <stop offset="1" stop-color="#4f4a47"/>
                             </radialGradient>
-                            <radialGradient id="hBelly" cx="55%" cy="35%" r="75%">
+                            <radialGradient id="hBelly" cx="48%" cy="30%" r="75%">
                               <stop offset="0" stop-color="#ffffff"/>
-                              <stop offset=".7" stop-color="#f1ede9"/>
-                              <stop offset="1" stop-color="#d9d3ce"/>
+                              <stop offset=".55" stop-color="#f6f2ee"/>
+                              <stop offset=".85" stop-color="#ded6d0"/>
+                              <stop offset="1" stop-color="#bdb2ab"/>
+                            </radialGradient>
+                            <radialGradient id="hPaw" cx="40%" cy="28%" r="80%">
+                              <stop offset="0" stop-color="#fde6db"/>
+                              <stop offset=".65" stop-color="#e5bcaf"/>
+                              <stop offset="1" stop-color="#b3877b"/>
+                            </radialGradient>
+                            <linearGradient id="hShade" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset=".45" stop-color="#1c1210" stop-opacity="0"/>
+                              <stop offset="1" stop-color="#1c1210" stop-opacity=".4"/>
+                            </linearGradient>
+                            <radialGradient id="hOcc">
+                              <stop offset="0" stop-color="#140c09" stop-opacity=".55"/>
+                              <stop offset=".6" stop-color="#140c09" stop-opacity=".28"/>
+                              <stop offset="1" stop-color="#140c09" stop-opacity="0"/>
+                            </radialGradient>
+                            <radialGradient id="hLight">
+                              <stop offset="0" stop-color="#fff6ea" stop-opacity=".5"/>
+                              <stop offset="1" stop-color="#fff6ea" stop-opacity="0"/>
+                            </radialGradient>
+                            <radialGradient id="hFloor">
+                              <stop offset="0" stop-color="#e9c9a0" stop-opacity=".24"/>
+                              <stop offset="1" stop-color="#e9c9a0" stop-opacity="0"/>
                             </radialGradient>
                             <radialGradient id="hEar" cx="50%" cy="60%" r="60%">
                               <stop offset="0" stop-color="#f0d3c8"/>
@@ -158,16 +181,16 @@
               </defs>
 
               <!-- нічне небо -->
-              <g class="night">
+              <g class="set night">
                 <path class="moon" d="M296 14a13 13 0 1 0 11 19a10.5 10.5 0 0 1-11-19z" transform="translate(-30 -2)"/>
                 <circle class="star" cx="110" cy="24" r="1.5"/><circle class="star" cx="190" cy="38" r="1.2"/><circle class="star" cx="150" cy="14" r="1.1"/><circle class="star" cx="225" cy="20" r="1.4"/>
               </g>
 
-              <line class="ground" x1="6" y1="150.5" x2="324" y2="150.5"/>
+              <line class="set ground" x1="6" y1="150.5" x2="324" y2="150.5"/>
 
               <!-- колесо -->
-              <path class="stand" d="M62 90L38 150M62 90L86 150"/>
-              <g id="pet-wheel">
+              <path class="set stand" d="M62 90L38 150M62 90L86 150"/>
+              <g id="pet-wheel" class="set">
                 <circle class="rim" cx="62" cy="90" r="54"/>
                 <circle class="tread" cx="62" cy="90" r="49"/>
                 <path class="spokes" d="M62 36V144M15.2 63L108.8 117M15.2 117L108.8 63"/>
@@ -175,14 +198,14 @@
               </g>
 
               <!-- мисочка з насінням -->
-              <g transform="translate(196 0)">
+              <g class="set" transform="translate(196 0)">
                 <path class="bowl" d="M-17 140h34q-1.5 10-17 10t-17-10z"/>
                 <g><ellipse class="bseed" cx="-8" cy="139" rx="4" ry="2.2" transform="rotate(-20 -8 139)"/><ellipse class="bseed2" cx="-2" cy="137" rx="4" ry="2.2" transform="rotate(12 -2 137)"/>
                 <ellipse class="bseed" cx="5" cy="138.4" rx="4" ry="2.2" transform="rotate(-8 5 138.4)"/><ellipse class="bseed2" cx="11" cy="139.6" rx="3.6" ry="2" transform="rotate(25 11 139.6)"/></g>
               </g>
 
               <!-- будиночок Джека -->
-              <g transform="translate(286 0)">
+              <g class="set" transform="translate(286 0)">
                 <rect class="hbody" x="-22" y="102" width="44" height="48" rx="5"/>
                 <path class="door" d="M-10 150V133a10 10 0 0 1 20 0V150z"/>
                 <path class="glow" d="M-10 150V133a10 10 0 0 1 20 0V150z"/>
@@ -194,95 +217,135 @@
 
               <!-- ДЖЕК -->
               <g id="pet-jack">
-                <ellipse class="shadow" cx="0" cy="1.2" rx="22" ry="3" filter="url(#hShadow)"/>
+                <ellipse cx="0" cy="1" rx="37" ry="6" fill="url(#hFloor)"/>
+                <ellipse class="shadow" cx="0" cy="1" rx="28" ry="4.8" fill="url(#hOcc)"/>
                 <g class="jhop">
 
                   <!-- бокова: біг і ходьба -->
                   <g class="pose pose-side"><g transform="scale(1.25)">
-                            <g class="ham-hop"><g class="ham-flip"><g class="ham-bob"><g class="ham-lean">
-                              <ellipse class="leg la paw" cx="-12" cy="-2.2" rx="3" ry="2.6"/>
-                              <ellipse class="leg lb paw" cx="-6" cy="-2" rx="3" ry="2.6"/>
-                              <ellipse class="leg lb paw" cx="13" cy="-2.2" rx="2.6" ry="2.4"/>
-                              <ellipse class="leg la paw" cx="18.5" cy="-2.6" rx="2.5" ry="2.3"/>
-                              <g filter="url(#hFuzz)">
-                                <path d="M-22 -10C-24 -24 -10 -31 4 -30.5C16 -30 24 -25 28.2 -16.5C30.2 -12 28 -7 23.5 -4.6C14 -1 -10 -.8 -17.5 -2.8C-21.5 -4 -22.3 -7 -22 -10Z" fill="url(#hFur)"/>
-                                <ellipse cx="7.6" cy="-28.2" rx="4.3" ry="4.6" transform="rotate(-18 7.6 -28.2)" fill="#8e8987"/>
-                              </g>
-                              <path class="neck" d="M9.5 -28C5.5 -22 5.5 -15 9 -9.5" filter="url(#hSoft)"/>
-                              <g filter="url(#hBlend)">
-                                <path d="M-15 -3C-5 -.8 15 -.9 23.5 -4.8C27 -6.8 28.4 -10 27.6 -12.6C23 -10.4 17.5 -9.4 11 -10.2C3 -11.2 -7 -8 -15 -3Z" fill="url(#hBelly)"/>
-                                <ellipse class="cheek" cx="20.5" cy="-11.6" rx="5.2" ry="3.6" fill="url(#hBelly)"/>
-                                <ellipse cx="25.6" cy="-15" rx="2.6" ry="2" fill="#e9e5e1" opacity=".75"/>
-                              </g>
-                              <path class="stripe" d="M-19 -17C-9 -26.5 2 -28.6 12 -27" filter="url(#hSoft)"/>
-                              <ellipse class="sheen" cx="-4" cy="-24" rx="11" ry="3.6" filter="url(#hSoft)"/>
-                              <g class="ham-head">
-                                <ellipse class="ear-in" cx="7.9" cy="-27.9" rx="2.5" ry="2.9" transform="rotate(-18 7.9 -27.9)" fill="url(#hEar)"/>
-                                <g class="eye">
-                                  <circle cx="18.2" cy="-20.4" r="2.5" fill="url(#hEye)"/>
-                                  <circle class="eye-h" cx="19.1" cy="-21.4" r=".85"/>
-                                  <circle class="eye-h2" cx="17.5" cy="-19.4" r=".35"/>
-                                </g>
-                                <ellipse class="nose" cx="28" cy="-15.6" rx="1.35" ry="1.05"/>
-                                <path class="mouth" d="M27.4 -14.4q-.6 1.4 -2 1.5"/>
-                                <path class="whisk" d="M25.5 -15.2l8.5 -3.2M25.6 -14.6l9 -.6M25.4 -14l8 2.4"/>
-                              </g>
-                            </g></g></g></g>
-
+                    <g class="ham-hop"><g class="ham-flip"><g class="ham-bob"><g class="ham-lean">
+                      <ellipse class="leg lb" cx="-6" cy="-2" rx="3" ry="2.6" fill="#b08478"/>
+                      <ellipse class="leg lb" cx="13" cy="-2.2" rx="2.6" ry="2.4" fill="#b08478"/>
+                      <ellipse class="tail" cx="-22.4" cy="-10" rx="3.4" ry="2.7" fill="url(#hPaw)"/>
+                      <g filter="url(#hFuzz)">
+                        <path d="M-22 -10C-24 -24 -10 -32 4 -31C16 -30.5 24 -25 28.2 -16.5C30.2 -12 28 -7 23.5 -4.6C14 -1 -10 -.8 -17.5 -2.8C-21.5 -4 -22.3 -7 -22 -10Z" fill="url(#hFur)"/>
+                        <ellipse cx="7.6" cy="-28.6" rx="4.5" ry="4.8" transform="rotate(-18 7.6 -28.6)" fill="url(#hFur)"/>
+                      </g>
+                      <path d="M-22 -10C-24 -24 -10 -32 4 -31C16 -30.5 24 -25 28.2 -16.5C30.2 -12 28 -7 23.5 -4.6C14 -1 -10 -.8 -17.5 -2.8C-21.5 -4 -22.3 -7 -22 -10Z" fill="url(#hShade)"/>
+                      <path class="stripe" d="M-19 -17C-9 -27 2 -29.4 12 -27.6" filter="url(#hSoft)"/>
+                      <path class="rimlight" d="M-21.4 -15C-19.5 -26 -8 -30.6 3 -30C13 -29.8 20 -26 25.4 -20" filter="url(#hSoft)"/>
+                      <ellipse cx="-5" cy="-24" rx="12" ry="5" fill="url(#hLight)"/>
+                      <g filter="url(#hFuzz)"><ellipse cx="-11" cy="-11.6" rx="10.6" ry="10" fill="url(#hFur)"/></g>
+                      <path class="contour" d="M-1.2 -8.5C-.6 -17 -7 -22.5 -15.5 -20.8" filter="url(#hSoft)"/>
+                      <path class="neck" d="M9.5 -28C5.5 -22 5.5 -15 9 -9.5" filter="url(#hSoft)"/>
+                      <g filter="url(#hBlend)">
+                        <path d="M-15 -3C-5 -.6 15 -.7 23.5 -4.8C27 -6.8 28.4 -10 27.6 -12.6C23 -10.4 17.5 -10 11 -11C3 -12.2 -7 -8.4 -15 -3Z" fill="url(#hBelly)"/>
+                        <path class="cheek" d="M26.4 -13.5C24 -17 17 -17 14.6 -12.6L13 -11L15.2 -10.6L13.8 -8.4L17 -9C20 -7.6 25.4 -8.8 26.4 -13.5Z" fill="url(#hBelly)"/>
+                        <ellipse cx="25.6" cy="-15" rx="2.6" ry="2" fill="#ebe7e3" opacity=".8"/>
+                      </g>
+                      <ellipse class="leg la" cx="-10.5" cy="-2.3" rx="4.4" ry="2.9" fill="url(#hPaw)"/>
+                      <ellipse class="leg la" cx="18.5" cy="-2.6" rx="2.9" ry="2.5" fill="url(#hPaw)"/>
+                      <g class="ham-head">
+                        <ellipse cx="8" cy="-28.2" rx="2.7" ry="3.1" transform="rotate(-18 8 -28.2)" fill="url(#hEar)"/>
+                        <g class="eye">
+                          <circle cx="18.2" cy="-20.4" r="2.9" fill="url(#hEye)"/>
+                          <circle class="eye-h" cx="19.2" cy="-21.5" r="1.05"/>
+                          <circle class="eye-h2" cx="17.3" cy="-19.2" r=".45"/>
+                        </g>
+                        <ellipse class="nose" cx="28" cy="-15.6" rx="1.45" ry="1.15"/>
+                        <path class="mouth" d="M27.4 -14.4q-.6 1.4 -2 1.5"/>
+                        <path class="whisk" d="M25.5 -15.2l8.5 -3.2M25.6 -14.6l9 -.6M25.4 -14l8 2.4"/>
+                      </g>
+                    </g></g></g></g>
                   </g></g>
 
-                  <!-- сидить: їсть, вмивається, роззирається -->
-                  <g class="pose pose-sit"><g class="sit-breath">
-                    <ellipse class="pawp" cx="-9" cy="-2.4" rx="6.6" ry="3"/><ellipse class="pawp" cx="9" cy="-2.4" rx="6.6" ry="3"/>
-                    <g class="sit-body">
-                      <g filter="url(#hFuzz)"><path d="M-18 -2C-23.5 -12-20.5 -28-12 -34C-6 -38 6 -38 12 -34C20.5 -28 23.5 -12 18 -2C10 1.2-10 1.2-18 -2Z" fill="url(#hFur)"/></g>
-                      <g filter="url(#hBlend)"><ellipse cx="0" cy="-15" rx="11.5" ry="14.5" fill="url(#hBelly)"/></g>
+                  <!-- сидить: їсть, вмивається, чухається, роззирається, позіхає -->
+                  <g class="pose pose-sit">
+                    <g class="sit-breath">
+                      <g class="sit-body">
+                        <g filter="url(#hFuzz)"><path d="M-18 -2C-24 -12-21.5 -28-12 -34.5C-6 -38.5 6 -38.5 12 -34.5C21.5 -28 24 -12 18 -2C10 1.2-10 1.2-18 -2Z" fill="url(#hFur)"/></g>
+                        <path d="M-18 -2C-24 -12-21.5 -28-12 -34.5C-6 -38.5 6 -38.5 12 -34.5C21.5 -28 24 -12 18 -2C10 1.2-10 1.2-18 -2Z" fill="url(#hShade)"/>
+                        <g filter="url(#hFuzz)"><ellipse cx="-13.6" cy="-9.6" rx="8.8" ry="9.4" fill="url(#hFur)"/><ellipse cx="13.6" cy="-9.6" rx="8.8" ry="9.4" fill="url(#hFur)"/></g>
+                        <g filter="url(#hBlend)"><path d="M-10.5 -24C-14 -15 -12.5 -4 -6 -2C-2 -.8 2 -.8 6 -2C12.5 -4 14 -15 10.5 -24C5 -30 -5 -30 -10.5 -24Z" fill="url(#hBelly)"/></g>
+                        <ellipse cx="0" cy="-27" rx="14.5" ry="6.4" fill="url(#hOcc)" opacity=".75"/>
+                        <ellipse cx="0" cy="-12" rx="6.5" ry="8" fill="url(#hLight)"/>
+                      </g>
+                      <g class="foot-l"><ellipse cx="-10.4" cy="-2.2" rx="6.8" ry="3.4" fill="url(#hPaw)"/><path class="toes" d="M-13.4 -.8v1.6M-10.4 -.4v1.7M-7.4 -.8v1.6"/></g>
+                      <g class="foot-r"><ellipse cx="10.4" cy="-2.2" rx="6.8" ry="3.4" fill="url(#hPaw)"/><path class="toes" d="M13.4 -.8v1.6M10.4 -.4v1.7M7.4 -.8v1.6"/></g>
                     </g>
                     <g class="sit-headpos"><g class="sit-head">
-                      <ellipse class="armfur" cx="-11" cy="-47.4" rx="0" ry="0"/>
-                      <g class="ears">
-                        <circle cx="-11.5" cy="-49" r="4.8" fill="#8e8987"/><circle cx="-11.5" cy="-49" r="2.7" fill="url(#hEar)"/>
-                        <circle cx="11.5" cy="-49" r="4.8" fill="#8e8987"/><circle cx="11.5" cy="-49" r="2.7" fill="url(#hEar)"/>
-                      </g>
-                      <g filter="url(#hFuzz)"><ellipse cx="0" cy="-40" rx="16.5" ry="13.6" fill="url(#hFur)"/></g>
+                      <g class="ear-tw"><circle cx="-12" cy="-49.4" r="5.2" fill="url(#hFur)"/><circle cx="-11.7" cy="-49.2" r="3" fill="url(#hEar)"/></g>
+                      <g class="ear-tw late"><circle cx="12" cy="-49.4" r="5.2" fill="url(#hFur)"/><circle cx="11.7" cy="-49.2" r="3" fill="url(#hEar)"/></g>
+                      <g filter="url(#hFuzz)"><ellipse cx="0" cy="-40.4" rx="17" ry="14.2" fill="url(#hFur)"/></g>
+                      <ellipse cx="-4.5" cy="-48.4" rx="9" ry="4.6" fill="url(#hLight)"/>
+                      <path class="rimlight" d="M-15.8 -44.5C-12.5 -52.6 -4 -55.4 4 -54.2" filter="url(#hSoft)"/>
                       <g filter="url(#hBlend)">
-                        <ellipse class="cheekL" cx="-9" cy="-34.8" rx="8.4" ry="6.4" fill="url(#hBelly)"/><ellipse class="cheekR" cx="9" cy="-34.8" rx="8.4" ry="6.4" fill="url(#hBelly)"/>
-                        <ellipse cx="0" cy="-35.4" rx="6.2" ry="4.6" fill="url(#hBelly)"/>
+                        <path class="cheekL" d="M-.6 -36.6C-3 -42.6 -12.4 -42.8 -15.8 -38.6L-19.4 -37.6L-17 -35.6L-19.8 -32.8L-16.6 -32.4L-17.4 -29.4C-13 -26.4 -3 -27.4 -.6 -31.8Z" fill="url(#hBelly)"/>
+                        <path class="cheekR" d="M.6 -36.6C3 -42.6 12.4 -42.8 15.8 -38.6L19.4 -37.6L17 -35.6L19.8 -32.8L16.6 -32.4L17.4 -29.4C13 -26.4 3 -27.4 .6 -31.8Z" fill="url(#hBelly)"/>
+                        <ellipse cx="0" cy="-35.4" rx="6.4" ry="4.8" fill="url(#hBelly)"/>
                       </g>
-                      <path class="stripe2" d="M0 -53.4C-1.8 -49.5-1.5 -46.5 0 -43.2C1.5 -46.5 1.8 -49.5 0 -53.4Z" filter="url(#hSoft)"/>
+                      <path class="stripe2" d="M0 -53.8C-1.9 -49.8-1.6 -46.6 0 -43.2C1.6 -46.6 1.9 -49.8 0 -53.8Z" filter="url(#hSoft)"/>
                       <g class="eyes-look">
-                        <g class="eye2"><circle cx="-6.5" cy="-41.2" r="2.6" fill="url(#hEye)"/><circle cx="-5.7" cy="-42.2" r=".9" fill="#fff"/><circle cx="-7.2" cy="-40.2" r=".38" fill="#fff" opacity=".6"/></g>
-                        <g class="eye2"><circle cx="6.5" cy="-41.2" r="2.6" fill="url(#hEye)"/><circle cx="7.3" cy="-42.2" r=".9" fill="#fff"/><circle cx="5.8" cy="-40.2" r=".38" fill="#fff" opacity=".6"/></g>
+                        <g class="eye-l"><g class="eye2"><circle cx="-6.7" cy="-41.3" r="3.05" fill="url(#hEye)"/><circle cx="-5.7" cy="-42.5" r="1.15" fill="#fff"/><circle cx="-7.7" cy="-40" r=".48" fill="#fff" opacity=".7"/></g></g>
+                        <g class="eye-r"><g class="eye2"><circle cx="6.7" cy="-41.3" r="3.05" fill="url(#hEye)"/><circle cx="7.7" cy="-42.5" r="1.15" fill="#fff"/><circle cx="5.7" cy="-40" r=".48" fill="#fff" opacity=".7"/></g></g>
                       </g>
+                      <path class="lid lid-l" d="M-9.5 -41.6q2.8 2.6 5.6 0"/><path class="lid lid-r" d="M3.9 -41.6q2.8 2.6 5.6 0"/>
+                      <g class="yawn"><ellipse cx="0" cy="-33.2" rx="2.8" ry="3.6" fill="#5a2f2c"/><ellipse cx="0" cy="-31.6" rx="1.8" ry="1.6" fill="#d98a86"/></g>
                       <g class="mouthgrp">
-                        <ellipse class="nose2" cx="0" cy="-37.6" rx="1.8" ry="1.3"/>
-                        <path class="mouth2" d="M0 -36.3v1.3M0 -35q-1.9 1.7-3.8.6M0 -35q1.9 1.7 3.8.6"/>
+                        <ellipse class="nose2" cx="0" cy="-37.6" rx="1.9" ry="1.4"/>
+                        <path class="mouth2" d="M0 -36.2v1.3M0 -34.9q-1.9 1.7-3.8.6M0 -34.9q1.9 1.7 3.8.6"/>
                       </g>
-                      <path class="whisk2" d="M-5.5 -36.4l-12-2M-5.6 -35.4l-12.4 1.6M-5.3 -34.5l-10.4 4.8M5.5 -36.4l12-2M5.6 -35.4l12.4 1.6M5.3 -34.5l10.4 4.8"/>
+                      <path class="whisk2" d="M-5.5 -36.4l-13-2.2M-5.6 -35.4l-13.4 1.8M-5.3 -34.5l-11 5M5.5 -36.4l13-2.2M5.6 -35.4l13.4 1.8M5.3 -34.5l11 5"/>
                     </g></g>
                     <g class="arms">
-                      <g class="seed" transform="translate(0 -29)"><ellipse class="seed-b" rx="5.6" ry="2.9" transform="rotate(-8)"/><path class="seed-s" d="M-4 -.6Q0 -1.6 4 -1.2M-4 .9Q0 .1 4 .5" transform="rotate(-8)"/></g>
-                      <g class="husk" transform="translate(0 -27)"><circle cx="-3" cy="0" r="1"/><circle cx="2" cy="1" r=".9" style="--dx:-3px"/><circle cx="0" cy="2" r=".8" style="--dx:4px"/></g>
-                      <ellipse class="armfur" cx="-9.4" cy="-27" rx="3.3" ry="6" transform="rotate(28 -9.4 -27)"/><ellipse class="armfur" cx="9.4" cy="-27" rx="3.3" ry="6" transform="rotate(-28 9.4 -27)"/>
-                      <ellipse class="pawp" cx="-4.4" cy="-31.2" rx="3" ry="2.5"/><ellipse class="pawp" cx="4.4" cy="-31.2" rx="3" ry="2.5"/>
+                      <g transform="translate(0 -29)"><g class="seed"><g class="seed-eat"><ellipse class="seed-b" rx="5.6" ry="3" transform="rotate(-8)"/><path class="seed-s" d="M-4 -.6Q0 -1.6 4 -1.2M-4 .9Q0 .1 4 .5" transform="rotate(-8)"/></g></g></g>
+                      <g class="arm arm-l">
+                        <ellipse cx="-9.8" cy="-27" rx="3.8" ry="6.4" transform="rotate(28 -9.8 -27)" fill="url(#hFur)"/>
+                        <ellipse cx="-4.8" cy="-31.2" rx="3.3" ry="2.8" fill="url(#hPaw)"/><path class="toes" d="M-3.4 -32.6l1.4 -.5M-3 -31.2h1.5"/>
+                      </g>
+                      <g class="arm arm-r">
+                        <ellipse cx="9.8" cy="-27" rx="3.8" ry="6.4" transform="rotate(-28 9.8 -27)" fill="url(#hFur)"/>
+                        <ellipse cx="4.8" cy="-31.2" rx="3.3" ry="2.8" fill="url(#hPaw)"/><path class="toes" d="M3.4 -32.6l-1.4 -.5M3 -31.2h-1.5"/>
+                      </g>
+                      <g class="husk" transform="translate(0 -30)">
+                        <ellipse cx="-3" cy="0" rx="1.3" ry=".8" fill="#e8ded0" style="--dx:-7px"/>
+                        <ellipse cx="2.5" cy="1" rx="1.1" ry=".8" fill="#5a4a40" style="--dx:6px"/>
+                        <ellipse cx="0" cy="2" rx=".9" ry=".9" fill="#cdb89c" style="--dx:-2px"/>
+                        <ellipse cx="4" cy="-.5" rx="1.2" ry=".7" fill="#e8ded0" style="--dx:11px"/>
+                        <ellipse cx="-4.5" cy="1.5" rx="1" ry=".7" fill="#5a4a40" style="--dx:-10px"/>
+                      </g>
                     </g>
-                  </g></g>
+                    <g class="scratch">
+                      <g class="scratch-leg">
+                        <g filter="url(#hFuzz)"><path d="M6 -5C15 -1 27 -10 26.5 -21C26 -29 23 -35 19.8 -41.5C17.5 -45 13.6 -42.5 15 -38.5C17 -33 18.5 -28.5 17 -24C14 -21 9 -19 5 -16Z" fill="url(#hFur)"/></g>
+                        <path class="contour" d="M19.5 -25C16.5 -20 11 -18 6.5 -15.5"/>
+                        <ellipse cx="17.2" cy="-43" rx="4.2" ry="3.2" fill="url(#hPaw)"/>
+                      </g>
+                      <path class="flick" d="M23 -51l4 -3.2M24.5 -45h5M21.5 -56l2 -3.8"/>
+                    </g>
+                  </g>
 
                   <!-- спить -->
                   <g class="pose pose-sleep">
-                    <ellipse class="cushion" cx="0" cy="-1.5" rx="31" ry="5"/>
+                    <ellipse class="cushion" cx="0" cy="-1.5" rx="31" ry="5.4"/>
+                    <ellipse cx="0" cy="-3.4" rx="27" ry="4.4" fill="url(#hOcc)"/>
                     <g transform="translate(0 -2)"><g class="sleep-breathe">
-                      <g filter="url(#hFuzz)">
-                        <ellipse cx="-1" cy="-13" rx="22.5" ry="14.2" fill="url(#hFur)"/>
-                        <ellipse cx="13.5" cy="-12" rx="11.5" ry="9.8" fill="url(#hFur)"/>
-                      </g>
-                      <g filter="url(#hBlend)"><ellipse cx="8" cy="-5.4" rx="11" ry="4.6" fill="url(#hBelly)"/><ellipse cx="19" cy="-8.6" rx="6.4" ry="4.8" fill="url(#hBelly)"/></g>
-                      <path class="stripe2" d="M-19 -19C-9 -28 3 -28.4 11 -23" fill="none" stroke="#45403e" stroke-width="2.6" stroke-linecap="round" opacity=".85" filter="url(#hSoft)"/>
-                      <g class="ear-tw"><circle cx="8" cy="-21" r="3.7" fill="#8e8987"/><circle cx="8" cy="-21" r="2" fill="url(#hEar)"/></g>
-                      <path d="M14 -13.4q2.5 2.2 4.8 0" fill="none" stroke="#2a1c15" stroke-width=".95" stroke-linecap="round"/>
-                      <ellipse class="nose2" cx="24.2" cy="-9.6" rx="1.4" ry="1.05"/>
-                      <path class="whisk2" d="M23 -9.2l7 -2.2M23 -8.6l7.4 .4"/>
-                      <ellipse class="pawp" cx="17" cy="-3.6" rx="3" ry="2"/>
+                      <ellipse cx="-23" cy="-6" rx="3.8" ry="2.7" fill="url(#hPaw)"/>
+                      <g filter="url(#hFuzz)"><ellipse cx="-2" cy="-13.4" rx="22.5" ry="14.6" fill="url(#hFur)"/></g>
+                      <ellipse cx="-2" cy="-13.4" rx="22.5" ry="14.6" fill="url(#hShade)"/>
+                      <path class="rimlight" d="M-23 -17C-20 -27 -8 -29.6 3 -27" filter="url(#hSoft)"/>
+                      <path class="stripe2 line" d="M-19 -19C-9 -28.6 3 -29 11 -23.4" filter="url(#hSoft)"/>
+                      <g filter="url(#hFuzz)"><ellipse cx="-11.5" cy="-9.4" rx="10.6" ry="9" fill="url(#hFur)"/></g>
+                      <path class="contour" d="M-1.6 -6C-1 -14 -8 -19.5 -17 -17.6" filter="url(#hSoft)"/>
+                      <ellipse cx="6" cy="-11" rx="8" ry="12" fill="url(#hOcc)"/>
+                      <g class="ear-tw"><circle cx="8" cy="-21.6" r="4" fill="url(#hFur)"/><circle cx="8.2" cy="-21.4" r="2.2" fill="url(#hEar)"/></g>
+                      <g filter="url(#hFuzz)"><ellipse cx="13.5" cy="-12" rx="12" ry="10.2" fill="url(#hFur)"/></g>
+                      <ellipse cx="11" cy="-17" rx="7" ry="3.6" fill="url(#hLight)"/>
+                      <g filter="url(#hBlend)"><ellipse cx="6" cy="-4.8" rx="11" ry="4.4" fill="url(#hBelly)"/><path d="M27 -10C26 -15 19 -14.6 15.6 -10.4L13.6 -9L15.8 -8L14.4 -5.4L18 -5.8C21 -3.4 26.6 -5.4 27 -10Z" fill="url(#hBelly)"/></g>
+                      <path class="lid show" d="M14 -13.6q2.5 2.4 5 0"/>
+                      <ellipse class="nose2" cx="25.2" cy="-10" rx="1.5" ry="1.15"/>
+                      <path class="whisk2" d="M23.6 -9.4l8 -2.4M23.6 -8.8l8.4 .5"/>
+                      <ellipse cx="17" cy="-3.4" rx="3.4" ry="2.2" fill="url(#hPaw)"/><ellipse cx="11" cy="-2.4" rx="3.2" ry="2" fill="url(#hPaw)"/>
                     </g></g>
                     <text class="zz" x="14" y="-30">z</text><text class="zz" x="20" y="-34">z</text><text class="zz" x="26" y="-38">Z</text>
                   </g>

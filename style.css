@@ -29,6 +29,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: hidden; }
+main, .panel { overflow-x: clip; min-width: 0; }
 html, body { margin: 0; }
 body {
   font: 400 16px/1.5 var(--ui);
@@ -293,7 +295,10 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
 /* ---------- форми в інших вкладках ---------- */
 .card { background: var(--paper); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 1rem; }
 .add-card { display: grid; gap: .65rem; }
-.row { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: end; }
+.row > * { min-width: 0; }
+input[type="date"] { min-width: 0; max-width: 100%; min-height: 2.9rem; -webkit-appearance: none; appearance: none; }
+.date-field { display: grid; gap: .3rem; font-size: .8rem; font-weight: 700; color: var(--muted); min-width: 0; }
 .row input[type="date"] { width: auto; }
 .random-card { text-align: center; background: var(--espresso); color: var(--chalk); box-shadow: var(--shadow); animation: pop .25s ease; }
 .random-card .muted { color: var(--chalk-dim); }
@@ -396,7 +401,8 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
 /* ============================================================
    ФОТО
    ============================================================ */
-.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1.4rem 1.1rem; padding: .4rem .2rem; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1.4rem 1.1rem; padding: .6rem .5rem; overflow: hidden; }
+.photo-grid > * { min-width: 0; }
 .polaroid {
   margin: 0; background: #fffdf9; padding: .55rem .55rem .35rem; border-radius: 3px; cursor: pointer;
   box-shadow: 0 6px 18px rgba(42,28,21,.16); transition: transform .2s;

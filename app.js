@@ -332,6 +332,7 @@
       el("div", { class: "sheet" },
         !w.done && act(w.planned_for ? "📅  Змінити дату" : "📅  Запланувати на дату", () => openPlanModal(w)),
         w.done && act("📝  Спогад і фото", () => openMemoryModal(w)),
+        w.done && act("🗓  Змінити дату здійснення", () => openDoneDateModal(w)),
         act(w.done ? "↺  Повернути в «Хочемо»" : "✓  Позначити як здійснене", () => toggleWish(w)),
         act("🗑  Видалити", () => removeWish(w))
       ),
@@ -439,7 +440,33 @@
     );
   }
 
+  const doneDay = (w) => (w.done_at ? ymd(new Date(w.done_at)) : today());
+  const dayToIso = (day) => new Date(day + "T12:00:00").toISOString();
+
+  async function setDoneDate(w, day) {
+    if (!day || day === doneDay(w)) return;
+    const done_at = dayToIso(day);
+    await api.update("wishes", w.id, { done_at });
+    w.done_at = done_at;
+  }
+
+  function openDoneDateModal(w) {
+    const input = el("input", { type: "date", value: doneDay(w), max: today() });
+    openModal(
+      el("h2", {}, "Коли здійснили? 🗓"),
+      el("p", { class: "muted" }, `${catById(w.category).icon} ${w.title}`),
+      input,
+      el("div", { class: "modal-actions" },
+        el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"),
+        el("button", { type: "button", class: "btn btn-primary", onclick: async () => {
+          try { await setDoneDate(w, input.value); closeModal(); renderWishesAll(); toast("Дату змінено"); }
+          catch (e) { toast("Не вдалося: " + e.message); }
+        } }, "Зберегти"))
+    );
+  }
+
   function openMemoryModal(w, justDone = false) {
+    const when = el("input", { type: "date", value: doneDay(w), max: today() });
     const ta = el("textarea", { rows: 4, maxlength: 2000, placeholder: "Що запам'яталось? Що було найкращим?" }, w.memory_text || "");
     const file = el("input", { type: "file", accept: "image/*", multiple: true });
     const label = el("span", {}, "📎 Додати фото");
@@ -450,6 +477,7 @@
     save.addEventListener("click", async () => {
       save.disabled = true;
       try {
+        await setDoneDate(w, when.value);
         const text = ta.value.trim() || null;
         if (text !== (w.memory_text || null)) {
           await api.update("wishes", w.id, { memory_text: text });
@@ -460,7 +488,7 @@
           save.textContent = `Завантажую ${i + 1}/${files.length}…`;
           try {
             const p = await api.addPhoto(f, {
-              caption: w.title, taken_on: w.planned_for || today(), author_name: author(), wish_id: w.id,
+              caption: w.title, taken_on: when.value || w.planned_for || today(), author_name: author(), wish_id: w.id,
             });
             state.photos.unshift(p);
           } catch (ex) { toast(ex.message); }
@@ -479,6 +507,7 @@
     openModal(
       el("h2", {}, justDone ? "Ура! Як це було? ✨" : "Спогад 📝"),
       el("p", { class: "muted" }, `${catById(w.category).icon} ${w.title}`),
+      el("label", { class: "date-field" }, "Коли здійснили", when),
       ta,
       existing.length > 0 && el("div", { class: "thumbs" }, existing.map((p) => el("img", { src: p.url, alt: "" }))),
       el("label", { class: "file-drop" }, file, label),

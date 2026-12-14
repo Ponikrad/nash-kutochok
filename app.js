@@ -170,6 +170,13 @@
 
   const api = DEMO ? demoApi : sbApi;
 
+  // лічильник записів: щоб перечитування не затерло зміну, зроблену тим часом
+  let writes = 0, writing = 0;
+  ["insert", "update", "remove", "addPhoto", "deletePhoto", "updateProfile"].forEach((k) => {
+    const run = api[k].bind(api);
+    api[k] = (...args) => { writes++; writing++; return run(...args).finally(() => { writing--; }); };
+  });
+
   // ---------- state ----------
   const state = {
     user: null, me: "",
@@ -243,7 +250,50 @@
     renderPhotos();
     renderInstallHint();
     openTabFromHash();
+    loadedAt = urlsAt = Date.now();
   }
+
+  // ---------- перечитування ----------
+  // Партнер міг щось додати, поки застосунок був згорнутий, тож при поверненні беремо свіже
+  const URL_REFRESH = 1000 * 60 * 60 * 3; // посилання на фото живуть 6 год
+  let loadedAt = 0, urlsAt = 0, reloading = false;
+  const signature = (w, p, m, d) => JSON.stringify([w, p.map(({ url, ...row }) => row), m, d]);
+  // об'єкти лишаються тими самими, щоб відкриті меню й модалки не втратили зв'язок із записом
+  const merge = (old, fresh) => {
+    const byId = new Map(old.map((x) => [x.id, x]));
+    return fresh.map((f) => { const o = byId.get(f.id); return o ? Object.assign(o, f) : f; });
+  };
+
+  async function reloadData() {
+    if (!state.user || reloading || Date.now() - loadedAt < 10000) return;
+    reloading = true;
+    const before = writes;
+    try {
+      const [wishes, photos, media, dates] = await Promise.all([
+        api.list("wishes"), api.listPhotos(), api.list("media"), api.list("important_dates"),
+      ]);
+      if (!state.user || writing || writes !== before) return;
+      loadedAt = Date.now();
+      const stale = loadedAt - urlsAt > URL_REFRESH;
+      if (!stale && signature(wishes, photos, media, dates) === signature(state.wishes, state.photos, state.media, state.dates)) return;
+      if (stale) urlsAt = loadedAt;
+      else {
+        // старі посилання, щоб картинки не вантажились заново
+        const known = new Map(state.photos.map((p) => [p.id, p.url]));
+        photos.forEach((p) => { if (known.has(p.id)) p.url = known.get(p.id); });
+      }
+      state.wishes = merge(state.wishes, wishes);
+      state.photos = merge(state.photos, photos);
+      state.media = merge(state.media, media);
+      state.dates = merge(state.dates, dates);
+      renderWishesAll(); renderMedia(); renderPhotos();
+    } catch {
+      // немає мережі: лишаємо те, що є
+    } finally {
+      reloading = false;
+    }
+  }
+  window.addEventListener("online", reloadData);
 
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -385,6 +435,7 @@
     openModal(
       el("h2", {}, w.title),
       el("div", { class: "sheet" },
+        act("✏️  Змінити", () => openEditWish(w)),
         !w.done && act(w.planned_for ? "📅  Змінити дату" : "📅  Запланувати на дату", () => openPlanModal(w)),
         w.done && act("📝  Спогад і фото", () => openMemoryModal(w)),
         w.done && act("🗓  Змінити дату здійснення", () => openDoneDateModal(w)),
@@ -393,6 +444,42 @@
       ),
       el("div", { class: "modal-actions" }, el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"))
     );
+  }
+
+  // спільна форма редагування: поля + «Зберегти»
+  function openEditModal(heading, fields, save) {
+    const submit = el("button", { type: "submit", class: "btn btn-primary" }, "Зберегти");
+    const form = el("form", { class: "edit-form" }, fields,
+      el("div", { class: "modal-actions" },
+        el("button", { type: "button", class: "btn btn-ghost", onclick: closeModal }, "Скасувати"), submit));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submit.disabled = true;
+      try { await save(); closeModal(); toast("Збережено 🤎"); }
+      catch (ex) { toast("Не вдалося: " + ex.message); submit.disabled = false; }
+    });
+    openModal(el("h2", {}, heading), form);
+  }
+  const options = (list, current) => list.map(([v, label]) => el("option", { value: v, selected: v === current }, label));
+
+  function openEditWish(w) {
+    const title = el("input", { value: w.title, maxlength: 120, required: true, "aria-label": "Назва" });
+    const note = el("textarea", { rows: 3, maxlength: 500, placeholder: "Деталі (необов'язково)", "aria-label": "Деталі" }, w.note || "");
+    const cat = el("select", { "aria-label": "Категорія" }, options(CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label}`]), w.category));
+    openEditModal("Змінити хотілку", [title, note, cat], async () => {
+      const patch = { title: title.value.trim() || w.title, note: note.value.trim() || null, category: cat.value };
+      await api.update("wishes", w.id, patch);
+      Object.assign(w, patch);
+      renderWishesAll();
+    });
+  }
+
+  function openEditMedia(m) {
+    const title = el("input", { value: m.title, maxlength: 120, required: true, "aria-label": "Назва" });
+    const note = el("input", { value: m.note || "", maxlength: 300, placeholder: "Примітка (необов'язково)", "aria-label": "Примітка" });
+    const kind = el("select", { "aria-label": "Тип" }, options([["movie", "🎬 Фільм"], ["series", "📺 Серіал"]], m.kind));
+    openEditModal(m.kind === "series" ? "Змінити серіал" : "Змінити фільм", [title, note, kind], () =>
+      patchMedia(m, { title: title.value.trim() || m.title, note: note.value.trim() || null, kind: kind.value }));
   }
 
   async function toggleWish(w) {
@@ -962,8 +1049,48 @@
     new ResizeObserver(hang).observe(board);
   }
 
+  // «Цього дня»: спогад, якому сьогодні виповнюється рівно місяць, два, рік…
+  function monthsSince(day) {
+    const now = new Date();
+    const months = (now.getFullYear() - day.getFullYear()) * 12 + now.getMonth() - day.getMonth();
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return months > 0 && now.getDate() === Math.min(day.getDate(), lastDay) ? months : 0;
+  }
+  function onThisDay() {
+    const found = [];
+    state.wishes.forEach((w) => {
+      const n = w.done && w.done_at ? monthsSince(new Date(w.done_at)) : 0;
+      if (n) found.push({ n, title: w.title, icon: catById(w.category).icon, photo: state.photos.find((p) => p.wish_id === w.id) });
+    });
+    state.photos.forEach((p) => {
+      const n = !p.wish_id && p.taken_on ? monthsSince(parseYmd(p.taken_on)) : 0;
+      if (n) found.push({ n, title: p.caption || "Фото з альбому", photo: p });
+    });
+    // річниці важливіші за місяці, з фото — за записи без фото
+    return found.sort((a, b) => (b.n % 12 === 0) - (a.n % 12 === 0) || !!b.photo - !!a.photo || b.n - a.n)[0];
+  }
+  function agoText(n) {
+    if (n % 12 === 0) return n === 12 ? "Рік тому" : `${n / 12} ${plural(n / 12, "рік", "роки", "років")} тому`;
+    return n === 1 ? "Місяць тому" : `${n} ${plural(n, "місяць", "місяці", "місяців")} тому`;
+  }
+  function renderOnThisDay() {
+    const box = $("#board-memory"), m = onThisDay();
+    box.hidden = !m;
+    if (!m) return;
+    box.replaceChildren(
+      el("span", { class: "bm-pic" }, m.photo ? el("img", { src: m.photo.url, alt: "" }) : m.icon),
+      el("span", { class: "bm-text" }, el("span", { class: "bm-when" }, agoText(m.n)), el("span", { class: "bm-title" }, m.title)));
+    box.onclick = () => {
+      if (m.photo) return openLightbox(m.photo);
+      setStatus("done");
+      renderWishes();
+      $("#status-filter").scrollIntoView({ behavior: "smooth" });
+    };
+  }
+
   function renderBoard() {
     if (!state.user) return;
+    renderOnThisDay();
     setSeason();
     $("#greeting").textContent = `${greeting()}, ${author()}`;
 
@@ -1079,6 +1206,109 @@
   }
 
   // =====================================================
+  // РЕЗЕРВНА КОПІЯ
+  // =====================================================
+  const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  // поля заголовків ZIP: [кількість байтів, число]
+  function pack(...fields) {
+    const view = new DataView(new ArrayBuffer(fields.reduce((s, [size]) => s + size, 0)));
+    let at = 0;
+    for (const [size, v] of fields) {
+      size === 2 ? view.setUint16(at, v, true) : view.setUint32(at, v, true);
+      at += size;
+    }
+    return new Uint8Array(view.buffer);
+  }
+  // ZIP без стиснення (JPEG уже стиснутий); list = [{ name, blob }]
+  async function makeZip(list) {
+    const d = new Date(), enc = new TextEncoder(), parts = [], dir = [];
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const { name, blob } of list) {
+      const n = enc.encode(name), crc = crc32(new Uint8Array(await blob.arrayBuffer())), size = blob.size;
+      // 0x0800: назви в UTF-8
+      const common = [[2, 20], [2, 0x0800], [2, 0], [2, time], [2, date], [4, crc], [4, size], [4, size], [2, n.length], [2, 0]];
+      parts.push(pack([4, 0x04034b50], ...common), n, blob);
+      dir.push(pack([4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]), n);
+      offset += 30 + n.length + size;
+    }
+    const dirSize = dir.reduce((s, x) => s + x.length, 0);
+    const end = pack([4, 0x06054b50], [2, 0], [2, 0], [2, list.length], [2, list.length], [4, dirSize], [4, offset], [2, 0]);
+    return new Blob([...parts, ...dir, end], { type: "application/zip" });
+  }
+
+  const lastBackup = () => { try { return localStorage.getItem("last_backup"); } catch { return null; } };
+
+  // Усі записи (data.json) і всі фото одним архівом у «Завантаження»
+  async function saveBackup(progress) {
+    const [wishes, photos, media, dates] = await Promise.all([
+      api.list("wishes"), api.listPhotos(), api.list("media"), api.list("important_dates"),
+    ]);
+    const list = [], rows = [];
+    let failed = 0;
+    for (const [i, p] of photos.entries()) {
+      progress(`Фото ${i + 1} з ${photos.length}…`);
+      const { url, ...row } = p;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        const caption = (p.caption || "").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").trim().slice(0, 40);
+        const file = `photos/${[p.taken_on || p.created_at.slice(0, 10), caption, `(${i + 1})`].filter(Boolean).join(" ")}.jpg`;
+        list.push({ name: file, blob: await res.blob() });
+        rows.push({ ...row, file });
+      } catch {
+        failed++;
+        rows.push(row);
+      }
+    }
+    progress("Пакую…");
+    const data = { exported_at: new Date().toISOString(), wishes, photos: rows, media, important_dates: dates };
+    list.unshift({ name: "data.json", blob: new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }) });
+    const href = URL.createObjectURL(await makeZip(list));
+    const a = el("a", { href, download: `kutochok-${today()}.zip` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+    return { photos: photos.length, failed };
+  }
+
+  function backupSection() {
+    const note = el("p", { class: "muted small" });
+    const draw = () => {
+      note.textContent = "Архів з усіма записами й фото у «Завантаженнях». " +
+        (lastBackup() ? `Остання копія на цьому пристрої: ${fmtDate(lastBackup())}` : "Тут копію ще не зберігали.");
+    };
+    draw();
+    const btn = el("button", { type: "button", class: "btn btn-soft btn-sm" }, "💾 Зберегти копію");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Збираю…";
+      try {
+        const res = await saveBackup((text) => (btn.textContent = text));
+        if (res.failed) toast(`Архів збережено, але без ${res.failed} з ${res.photos} фото. Спробуй ще раз`);
+        else {
+          try { localStorage.setItem("last_backup", new Date().toISOString()); } catch {}
+          draw();
+          toast("Копію збережено 💾");
+        }
+      } catch (e) { toast("Не вдалося зберегти копію: " + e.message); }
+      btn.disabled = false;
+      btn.textContent = "💾 Зберегти копію";
+    });
+    return section("💾 Резервна копія", note, btn);
+  }
+
+  // =====================================================
   // НАЛАШТУВАННЯ ⚙️
   // =====================================================
   function section(title, ...children) {
@@ -1132,6 +1362,7 @@
       section("📱 Застосунок на телефоні", install),
       section("🌙 Тема", el("p", { class: "muted small" }, "«Авто» вмикає вечірню тему з 20:00 до 7:00. Діє на цьому пристрої."), themeSwitch()),
       section("🔔 Сповіщення", el("button", { type: "button", class: "btn btn-soft btn-sm", onclick: openNotifyModal }, "Налаштувати сповіщення")),
+      backupSection(),
       section("🔒 Пароль", el("div", { class: "inline-form" }, pass, savePass)),
       el("div", { class: "modal-actions" },
         el("button", { type: "button", class: "btn btn-ghost", onclick: async () => { closeModal(); await api.signOut(); state.user = null; showLogin(); } }, "Вийти з акаунта"),
@@ -1163,7 +1394,7 @@
   }
   applyTheme();
   setInterval(applyTheme, 5 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyTheme(); renderBoard(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyTheme(); renderBoard(); reloadData(); } });
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     // Коли з'являється нова версія сайту — один раз перезавантажитись, щоб її показати
@@ -1333,6 +1564,7 @@
         el("div", { class: "tk-head" },
           el("div", { class: "wish-title" }, m.title),
           m.status !== "want" && el("button", { class: "icon-btn", title: "Повернути в «Хочемо»", "aria-label": "Повернути в «Хочемо»", onclick: () => setMediaStatus(m, "want") }, "↺"),
+          el("button", { class: "icon-btn", title: "Змінити", "aria-label": "Змінити", onclick: () => openEditMedia(m) }, "✎"),
           el("button", { class: "icon-btn", title: "Видалити", "aria-label": "Видалити", onclick: () => removeMedia(m) }, "✕")),
         m.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, m.note),
         series && m.status === "watching" && el("div", { class: "tk-seat" },

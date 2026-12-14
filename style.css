@@ -322,6 +322,21 @@ textarea { resize: vertical; }
 }
 
 /* маленький Джек у куточку дошки, коли є плани */
+/* «Цього дня»: маленький полароїд на дошці */
+.board-memory {
+  display: flex; align-items: center; gap: .8rem; width: 100%; min-width: 0; text-align: left;
+  background: none; border: none; padding: .15rem 0 .7rem; color: inherit; font: inherit; cursor: pointer;
+}
+.bm-pic {
+  flex: none; width: 50px; height: 56px; padding: 3px 3px 9px; display: grid; place-items: center;
+  background: #f7f0df; font-size: 1.4rem; transform: rotate(-4deg); box-shadow: 0 5px 12px rgba(0, 0, 0, .35);
+}
+.bm-pic img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
+.bm-pic:has(img) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.bm-text { min-width: 0; display: grid; gap: .1rem; }
+.bm-when { font: 700 1.2rem/1 var(--hand); color: var(--latte); }
+.bm-title { font-weight: 600; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .board-foot { position: relative; }
 .pet.corner { position: absolute; right: -.75rem; bottom: -.55rem; width: 100px; margin: 0; }
 .pet.corner .pet-foot, .pet.corner .set { display: none; }
@@ -573,6 +588,7 @@ input[type="date"] { min-width: 0; max-width: 100%; min-height: 2.9rem; -webkit-
 }
 .modal-card h2 { font: 700 2rem/1 var(--hand); margin: 0; }
 .modal-card p { margin: 0; }
+.edit-form { display: grid; gap: .6rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
 .sheet { display: grid; gap: .4rem; }
 .sheet .btn { width: 100%; text-align: left; padding: .9rem 1rem; border-radius: var(--r); }

@@ -118,6 +118,41 @@
           <div id="board-next" class="board-next"></div>
           <div id="board-pet" class="pet" hidden>
             <svg class="pet-scene" viewBox="0 0 300 112" aria-hidden="true">
+              <defs>
+                <radialGradient id="hFur" cx="38%" cy="22%" r="80%">
+                  <stop offset="0" stop-color="#c9c5c2"/>
+                  <stop offset=".45" stop-color="#9b9694"/>
+                  <stop offset=".85" stop-color="#6e6967"/>
+                  <stop offset="1" stop-color="#57524f"/>
+                </radialGradient>
+                <radialGradient id="hBelly" cx="55%" cy="35%" r="75%">
+                  <stop offset="0" stop-color="#ffffff"/>
+                  <stop offset=".7" stop-color="#f1ede9"/>
+                  <stop offset="1" stop-color="#d9d3ce"/>
+                </radialGradient>
+                <radialGradient id="hEar" cx="50%" cy="60%" r="60%">
+                  <stop offset="0" stop-color="#f0d3c8"/>
+                  <stop offset="1" stop-color="#c9a79c"/>
+                </radialGradient>
+                <radialGradient id="hEye" cx="40%" cy="35%" r="65%">
+                  <stop offset="0" stop-color="#3a2a24"/>
+                  <stop offset="1" stop-color="#070404"/>
+                </radialGradient>
+                <filter id="hFuzz" x="-25%" y="-25%" width="150%" height="150%">
+                  <feTurbulence type="fractalNoise" baseFrequency="2.4 1.6" numOctaves="2" seed="7" result="n"/>
+                  <feDisplacementMap in="SourceGraphic" in2="n" scale="1.7" xChannelSelector="R" yChannelSelector="G" result="d"/>
+                  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .3 0 0 0 -.1" result="speck"/>
+                  <feComposite in="speck" in2="d" operator="in" result="specks"/>
+                  <feMerge><feMergeNode in="d"/><feMergeNode in="specks"/></feMerge>
+                </filter>
+                <filter id="hBlend" x="-20%" y="-40%" width="140%" height="180%">
+                  <feGaussianBlur stdDeviation=".55" result="b"/>
+                  <feTurbulence type="fractalNoise" baseFrequency="2.6" numOctaves="1" seed="3" result="n2"/>
+                  <feDisplacementMap in="b" in2="n2" scale="1.2" xChannelSelector="R" yChannelSelector="G"/>
+                </filter>
+                <filter id="hSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9"/></filter>
+                <filter id="hShadow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>
+              </defs>
               <line class="ground" x1="8" y1="104.5" x2="292" y2="104.5"/>
               <path class="stand" d="M60 56 L40 104 M60 56 L80 104"/>
               <g class="wheel">
@@ -143,26 +178,36 @@
                 <circle cx="0" cy="0" r="1.6"/><circle cx="-4" cy="1" r="1.3"/><circle cx="3" cy="2" r="1.2"/><circle cx="-1" cy="3" r="1"/>
               </g>
               <g id="ham-move" class="ham-move">
-                <g class="ham-hop"><g class="ham-flip"><g class="ham-bob">
-                  <ellipse class="leg la" cx="-11" cy="-3" rx="3.2" ry="4.2"/>
-                  <ellipse class="leg lb" cx="-5" cy="-3" rx="3.2" ry="4.2"/>
-                  <ellipse class="leg lb" cx="9" cy="-3" rx="3" ry="4"/>
-                  <ellipse class="leg la" cx="14" cy="-3" rx="3" ry="4"/>
-                  <circle class="fur" cx="-21" cy="-12" r="2.6"/>
-                  <ellipse class="fur" cx="0" cy="-14" rx="21" ry="13"/>
-                  <ellipse class="belly" cx="4" cy="-8.5" rx="12" ry="6"/>
-                  <g class="ham-head">
-                    <ellipse class="fur" cx="9" cy="-29" rx="4.2" ry="5"/>
-                    <circle class="fur" cx="15" cy="-19" r="11"/>
-                    <ellipse class="fur" cx="14.5" cy="-30" rx="4.4" ry="5.2"/>
-                    <ellipse class="ear-in" cx="14.5" cy="-29.6" rx="2.2" ry="3"/>
-                    <ellipse class="belly" cx="20.5" cy="-14.5" rx="6.3" ry="5"/>
-                    <ellipse class="cheek" cx="17" cy="-14" rx="3.6" ry="2.6"/>
-                    <g class="eye"><circle class="eye-d" cx="20" cy="-21" r="2.1"/><circle class="eye-h" cx="20.7" cy="-21.8" r=".7"/></g>
-                    <circle class="nose" cx="25.6" cy="-17.5" r="1.5"/>
-                    <path class="whisk" d="M24 -16l7 -2.2M24 -15l7 .8"/>
+                <ellipse class="ham-shadow" cx="3" cy="1.2" rx="19" ry="2.6" filter="url(#hShadow)"/>
+                <g class="ham-hop"><g class="ham-flip"><g class="ham-bob"><g class="ham-lean">
+                  <ellipse class="leg la paw" cx="-12" cy="-2.2" rx="3" ry="2.6"/>
+                  <ellipse class="leg lb paw" cx="-6" cy="-2" rx="3" ry="2.6"/>
+                  <ellipse class="leg lb paw" cx="13" cy="-2.2" rx="2.6" ry="2.4"/>
+                  <ellipse class="leg la paw" cx="18.5" cy="-2.6" rx="2.5" ry="2.3"/>
+                  <g filter="url(#hFuzz)">
+                    <path d="M-22 -10C-24 -24 -10 -31 4 -30.5C16 -30 24 -25 28.2 -16.5C30.2 -12 28 -7 23.5 -4.6C14 -1 -10 -.8 -17.5 -2.8C-21.5 -4 -22.3 -7 -22 -10Z" fill="url(#hFur)"/>
+                    <ellipse cx="7.6" cy="-28.2" rx="4.3" ry="4.6" transform="rotate(-18 7.6 -28.2)" fill="#8e8987"/>
                   </g>
-                </g></g></g>
+                  <path class="neck" d="M9.5 -28C5.5 -22 5.5 -15 9 -9.5" filter="url(#hSoft)"/>
+                  <g filter="url(#hBlend)">
+                    <path d="M-15 -3C-5 -.8 15 -.9 23.5 -4.8C27 -6.8 28.4 -10 27.6 -12.6C23 -10.4 17.5 -9.4 11 -10.2C3 -11.2 -7 -8 -15 -3Z" fill="url(#hBelly)"/>
+                    <ellipse class="cheek" cx="20.5" cy="-11.6" rx="5.2" ry="3.6" fill="url(#hBelly)"/>
+                    <ellipse cx="25.6" cy="-15" rx="2.6" ry="2" fill="#e9e5e1" opacity=".75"/>
+                  </g>
+                  <path class="stripe" d="M-19 -17C-9 -26.5 2 -28.6 12 -27" filter="url(#hSoft)"/>
+                  <ellipse class="sheen" cx="-4" cy="-24" rx="11" ry="3.6" filter="url(#hSoft)"/>
+                  <g class="ham-head">
+                    <ellipse class="ear-in" cx="7.9" cy="-27.9" rx="2.5" ry="2.9" transform="rotate(-18 7.9 -27.9)" fill="url(#hEar)"/>
+                    <g class="eye">
+                      <circle cx="18.2" cy="-20.4" r="2.5" fill="url(#hEye)"/>
+                      <circle class="eye-h" cx="19.1" cy="-21.4" r=".85"/>
+                      <circle class="eye-h2" cx="17.5" cy="-19.4" r=".35"/>
+                    </g>
+                    <ellipse class="nose" cx="28" cy="-15.6" rx="1.35" ry="1.05"/>
+                    <path class="mouth" d="M27.4 -14.4q-.6 1.4 -2 1.5"/>
+                    <path class="whisk" d="M25.5 -15.2l8.5 -3.2M25.6 -14.6l9 -.6M25.4 -14l8 2.4"/>
+                  </g>
+                </g></g></g></g>
               </g>
             </svg>
             <div class="pet-foot">

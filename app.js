@@ -191,6 +191,29 @@
   const closeModal = () => { $("#modal").hidden = true; };
   $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
 
+  // ---------- форми за «+» (кіно, фото) ----------
+  const veil = $("#veil");
+  const closeSheet = () => {
+    document.querySelectorAll(".add-card.open").forEach((f) => f.classList.remove("open"));
+    veil.classList.remove("show");
+  };
+  document.querySelectorAll(".fab").forEach((b) =>
+    b.addEventListener("click", () => { $("#" + b.dataset.form).classList.add("open"); veil.classList.add("show"); })
+  );
+  document.querySelectorAll(".sheet-close").forEach((b) => b.addEventListener("click", closeSheet));
+  veil.addEventListener("click", closeSheet);
+  // клавіатура на Android накриває fixed-елементи, тож піднімаємо форму над нею
+  if (window.visualViewport) {
+    const vv = window.visualViewport, root = document.documentElement.style;
+    const sync = () => {
+      root.setProperty("--kb", Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px");
+      root.setProperty("--vvh", vv.height + "px");
+    };
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    sync();
+  }
+
   // ---------- auth ----------
   document.querySelectorAll(".site-title").forEach((n) => (n.textContent = cfg.SITE_TITLE || "Наш куточок"));
   document.title = cfg.SITE_TITLE || "Наш куточок";
@@ -248,6 +271,7 @@
   // ---------- tabs ----------
   document.querySelectorAll(".tab").forEach((t) =>
     t.addEventListener("click", () => {
+      closeSheet();
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
       document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== "tab-" + t.dataset.tab));
       window.scrollTo({ top: 0 });
@@ -275,7 +299,9 @@
       (state.status === "all" || (state.status === "done" ? w.done : !w.done)) &&
       (state.cat === "all" || w.category === state.cat)
     );
-    $("#wish-list").replaceChildren(...list.map(wishItem));
+    const feed = state.status === "done";
+    $("#wish-list").classList.toggle("memories", feed);
+    $("#wish-list").replaceChildren(...(feed ? memoryFeed(list) : list.map(wishItem)));
     const empty = $("#wish-empty");
     empty.hidden = list.length > 0;
     empty.textContent = state.status === "done"
@@ -298,7 +324,7 @@
       el("div", { class: "wish-tile", "aria-hidden": "true" }, c.icon),
       el("div", { class: "wish-body" },
         el("div", { class: "wish-title" }, w.title),
-        w.note && el("div", { class: "wish-note" }, w.note),
+        w.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, w.note),
         el("div", { class: "wish-meta" },
           w.planned_for && el("button", {
             type: "button", class: "plan-badge" + (overdue ? " overdue" : ""),
@@ -322,6 +348,35 @@
         }, "✓"),
         el("button", { class: "icon-btn more-btn", title: "Ще", "aria-label": "Інші дії", onclick: () => openWishMenu(w) }, "⋯")
       )
+    );
+  }
+
+  // «Здійснили»: стрічка спогадів за місяцями, найновіші зверху
+  function memoryFeed(list) {
+    const out = [];
+    let month = "";
+    for (const w of [...list].sort((a, b) => String(b.done_at || "").localeCompare(String(a.done_at || "")))) {
+      const m = w.done_at ? new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(new Date(w.done_at)) : "Колись";
+      if (m !== month) { month = m; out.push(el("li", { class: "mem-month" }, m)); }
+      out.push(memoryCard(w));
+    }
+    return out;
+  }
+
+  function memoryCard(w) {
+    const photos = state.photos.filter((p) => p.wish_id === w.id);
+    return el("li", { class: "mem" },
+      photos.length
+        ? el("button", { type: "button", class: "mem-photo", onclick: () => openLightbox(photos[0]) },
+            el("img", { src: photos[0].url, alt: "", loading: "lazy" }),
+            photos.length > 1 && el("span", { class: "mem-count" }, `+${photos.length - 1}`))
+        : el("button", { type: "button", class: "mem-photo mem-blank", onclick: () => openMemoryModal(w) },
+            el("span", { class: "mem-ic" }, catById(w.category).icon), el("span", {}, "Додати фото")),
+      el("div", { class: "mem-title" }, w.title),
+      w.memory_text && el("p", { class: "mem-text" }, w.memory_text),
+      el("div", { class: "mem-foot" },
+        el("span", {}, fmtDate(w.done_at)), avatar(w.author_name),
+        el("button", { type: "button", class: "icon-btn more-btn", "aria-label": "Інші дії", onclick: () => openWishMenu(w) }, "⋯"))
     );
   }
 
@@ -864,8 +919,52 @@
     return fmtDay(day);
   }
 
+  // Зима: з 1 грудня по 7 січня гірлянда, сніг на дошці, шапочка Джеку й сніг на даху
+  const isWinter = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 7); };
+  let decorated = false;
+  function setSeason() {
+    document.documentElement.classList.toggle("winter", isWinter());
+    if (decorated || !isWinter()) return;
+    decorated = true;
+    const board = $("#board"), NS = "http://www.w3.org/2000/svg";
+
+    const snow = el("div", { class: "snow", "aria-hidden": "true" });
+    for (let i = 0; i < 30; i++) {
+      const size = 2 + Math.random() * 3, time = 8 + Math.random() * 10, flake = el("span");
+      flake.style.cssText = `left:${Math.random() * 100}%;--s:${size}px;--t:${time}s;--d:${-Math.random() * time}s;--x:${Math.random() * 30 - 15}px;opacity:${0.25 + Math.random() * 0.5}`;
+      snow.append(flake);
+    }
+    board.prepend(snow);
+
+    const garland = document.createElementNS(NS, "svg");
+    garland.setAttribute("class", "garland");
+    garland.setAttribute("aria-hidden", "true");
+    board.append(garland);
+    const COLORS = ["#ffd58a", "#b9c79a", "#f4ead9", "#e0ab6e"];
+    // провисає дугами по ширині дошки
+    const hang = () => {
+      const w = board.clientWidth;
+      if (!w) return;
+      const n = Math.max(3, Math.round(w / 110)), step = (w - 16) / n;
+      let wire = "M8 8", bulbs = "";
+      for (let i = 0; i < n; i++) {
+        const x0 = 8 + i * step;
+        wire += ` Q${x0 + step / 2} 30 ${x0 + step} 8`;
+        [0.2, 0.5, 0.8].forEach((t, j) => {
+          const x = x0 + step * t, y = 8 + 44 * t * (1 - t), c = COLORS[(i * 3 + j) % COLORS.length];
+          bulbs += `<g class="bulb" style="--d:${-((i * 3 + j) % 7) * 0.45}s"><circle cx="${x}" cy="${y + 6}" r="8" fill="${c}" opacity=".18"/>` +
+            `<rect x="${x - 1.6}" y="${y}" width="3.2" height="3.4" rx=".8" fill="#8a6a4d"/><ellipse cx="${x}" cy="${y + 6.6}" rx="2.8" ry="3.8" fill="${c}"/></g>`;
+        });
+      }
+      garland.setAttribute("viewBox", `0 0 ${w} 40`);
+      garland.innerHTML = `<path d="${wire}" fill="none" stroke="#8a6a4d" stroke-width="1.2"/>${bulbs}`;
+    };
+    new ResizeObserver(hang).observe(board);
+  }
+
   function renderBoard() {
     if (!state.user) return;
+    setSeason();
     $("#greeting").textContent = `${greeting()}, ${author()}`;
 
     const t = today();
@@ -1197,14 +1296,25 @@
     }[state.mStatus];
   }
 
-  function starRow(value, onSet) {
-    return el("span", { class: "stars" },
-      [1, 2, 3, 4, 5].map((n) => el("button", {
-        type: "button", class: n <= value ? "on" : "", "aria-label": `${n} з 5`, onclick: () => onSet(n),
-      }, "★"))
+  // оцінка кавовими зернятками (без onSet — лише показ)
+  const BEAN = '<svg viewBox="0 0 20 20"><ellipse cx="10" cy="10" rx="6.4" ry="8.4" transform="rotate(35 10 10)"/><path d="M14.2 5C9.6 7.4 11.6 11.8 6 15"/></svg>';
+  function beans(value, onSet) {
+    return el("span", { class: "beans", ...(onSet ? {} : { title: `${value} з 5` }) },
+      [1, 2, 3, 4, 5].map((n) => {
+        const b = el(onSet ? "button" : "span", {
+          class: "bean" + (n <= value ? " on" : ""),
+          ...(onSet ? { type: "button", "aria-label": `${n} з 5`, onclick: () => onSet(n) } : {}),
+        });
+        b.innerHTML = BEAN;
+        return b;
+      })
     );
   }
 
+  const who = (name) => name &&
+    el("span", { class: "avatar" + (name === author() ? "" : " them"), title: name }, name.trim()[0].toUpperCase());
+
+  // фільм чи серіал як квиток у кіно
   function mediaItem(m) {
     const series = m.kind === "series";
     const ratings = m.ratings || {};
@@ -1213,34 +1323,28 @@
     else if (m.status === "want") next = ["✓ Подивились", "watched"];
     else if (m.status === "watching") next = ["✓ Додивились", "watched"];
 
-    const meta = [series ? "Серіал" : "Фільм", m.author_name && `додав(ла) ${m.author_name}`,
-      m.status === "watched" && m.watched_at ? `переглянули ${fmtDate(m.watched_at)}` : fmtDate(m.created_at)].filter(Boolean).join(" · ");
-
+    const date = (m.status === "watched" && m.watched_at) || m.created_at;
     const others = Object.entries(ratings).filter(([k, v]) => k !== state.me && v);
 
-    return el("li", { class: "wish media" },
-      el("div", { class: "wish-icon" }, series ? "📺" : "🎬"),
-      el("div", { class: "wish-body" },
-        el("div", { class: "wish-title" }, m.title),
-        m.note && el("div", { class: "wish-note" }, m.note),
-        series && m.status === "watching" && el("div", { class: "progress" },
-          `Зупинились на: ${m.progress || "—"} `,
-          el("button", { type: "button", class: "link-btn", onclick: () => editProgress(m) }, "змінити")
-        ),
-        el("div", { class: "wish-meta" }, meta),
-        m.status === "watched" && el("div", { class: "ratings" },
-          el("div", {}, el("span", { class: "muted small" }, "Моя оцінка: "), starRow(ratings[state.me] || 0, (n) => rateMedia(m, n))),
-          others.map(([k, v]) => el("div", {},
-            el("span", { class: "muted small" }, `${displayName(k)}: `),
-            el("span", { class: "stars-static" }, "★".repeat(v) + "☆".repeat(5 - v))
-          ))
-        ),
-        next && el("button", { type: "button", class: "btn btn-soft btn-sm media-next", onclick: () => setMediaStatus(m, next[1]) }, next[0])
-      ),
-      el("div", { class: "wish-actions" },
-        m.status !== "want" && el("button", { class: "icon-btn", title: "Повернути в «Хочемо»", onclick: () => setMediaStatus(m, "want") }, "↺"),
-        el("button", { class: "icon-btn", title: "Видалити", onclick: () => removeMedia(m) }, "✕")
-      )
+    return el("li", { class: "ticket " + m.status },
+      el("div", { class: "tk-stub", "aria-hidden": "true" },
+        el("span", { class: "tk-ic" }, series ? "📺" : "🎬"), el("span", { class: "tk-kind" }, series ? "серіал" : "фільм")),
+      el("div", { class: "tk-body" },
+        el("div", { class: "tk-head" },
+          el("div", { class: "wish-title" }, m.title),
+          m.status !== "want" && el("button", { class: "icon-btn", title: "Повернути в «Хочемо»", "aria-label": "Повернути в «Хочемо»", onclick: () => setMediaStatus(m, "want") }, "↺"),
+          el("button", { class: "icon-btn", title: "Видалити", "aria-label": "Видалити", onclick: () => removeMedia(m) }, "✕")),
+        m.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, m.note),
+        series && m.status === "watching" && el("div", { class: "tk-seat" },
+          "зупинились на ", el("b", {}, m.progress || "—"),
+          el("button", { type: "button", class: "link-btn", onclick: () => editProgress(m) }, "змінити")),
+        m.status === "watched" && el("div", { class: "tk-ratings" },
+          el("div", {}, who(author()), beans(ratings[state.me] || 0, (n) => rateMedia(m, n))),
+          others.map(([k, v]) => el("div", {}, who(displayName(k)), beans(v)))),
+        el("div", { class: "tk-foot" },
+          who(m.author_name),
+          el("span", { class: "tk-date" }, new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "short" }).format(new Date(date))),
+          next && el("button", { type: "button", class: "btn btn-soft btn-sm", onclick: () => setMediaStatus(m, next[1]) }, next[0])))
     );
   }
 
@@ -1253,7 +1357,7 @@
   async function setMediaStatus(m, status) {
     try {
       await patchMedia(m, { status, watched_at: status === "watched" ? new Date().toISOString() : null });
-      toast(status === "watched" ? "Переглянули! Тепер оцініть ★" : `Перенесено в «${STATUS_LABEL[status]}»`);
+      toast(status === "watched" ? "Переглянули! Тепер оцініть зернятками ☕" : `Перенесено в «${STATUS_LABEL[status]}»`);
     } catch (e) { toast("Не вдалося: " + e.message); }
   }
 
@@ -1315,6 +1419,7 @@
       if (state.mStatus !== "want") document.querySelector('#media-status [data-s="want"]').click();
       else renderMedia();
       toast("Додано в список 🍿");
+      closeSheet();
     } catch (ex) { toast("Не вдалося додати: " + ex.message); }
     finally { btn.disabled = false; }
   });
@@ -1361,7 +1466,7 @@
     btn.disabled = false;
     $("#photo-form").reset();
     $("#file-label").textContent = "📎 Вибрати фото";
-    if (ok) toast(`Додано фото: ${ok} 📷`);
+    if (ok) { toast(`Додано фото: ${ok} 📷`); closeSheet(); }
     renderPhotos();
   });
 
@@ -1380,7 +1485,7 @@
   const closeLightbox = () => { $("#lightbox").hidden = true; state.openPhoto = null; };
   $("#lb-close").addEventListener("click", closeLightbox);
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLightbox(); closeModal(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLightbox(); closeModal(); closeSheet(); } });
   $("#lb-delete").addEventListener("click", async () => {
     const p = state.openPhoto;
     if (!p || !confirm("Видалити це фото?")) return;

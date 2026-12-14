@@ -740,6 +740,38 @@
   // Дошка: привітання, найближчі плани і дати, маленька статистика
   function renderBanner() { renderBoard(); }
 
+  // Хом'ячок: колесо → стрибок → до медової палички → хрум → назад, і так по колу
+  let petStarted = false;
+  function startPet() {
+    if (petStarted) return;
+    petStarted = true;
+    const scene = document.querySelector(".pet-scene");
+    const mv = $("#ham-move"), flip = scene.querySelector(".ham-flip");
+    const P = { wheel: [60, 93], out: [122, 104], stick: [223, 104] };
+    const place = ([x, y], ms = 0, ease = "linear") => {
+      mv.style.transition = ms ? `transform ${ms}ms ${ease}` : "none";
+      mv.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    const mode = (m) => { scene.classList.remove("run", "walk", "nibble", "hopping"); if (m) scene.classList.add(m); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    $("#pet-plan").addEventListener("click", () => goToDay(today()));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { place(P.stick); return; }
+
+    (async function loop() {
+      place(P.wheel);
+      for (;;) {
+        flip.classList.remove("back"); mode("run"); await wait(4600);
+        mode("hopping"); place(P.out, 650, "ease-out"); await wait(650);
+        mode("walk"); place(P.stick, 1900); await wait(1900);
+        mode("nibble"); await wait(3800);
+        mode(""); flip.classList.add("back"); await wait(400);
+        mode("walk"); place(P.out, 1900); await wait(1900);
+        mode("hopping"); place(P.wheel, 650, "ease-in"); await wait(700);
+      }
+    })();
+  }
+
   function greeting() {
     const h = new Date().getHours();
     return h < 5 ? "Доброї ночі" : h < 12 ? "Доброго ранку" : h < 18 ? "Добрий день" : "Добрий вечір";
@@ -766,11 +798,21 @@
         .map(({ d, day }) => ({ day, what: `${kindById(d.kind).icon} ${d.title}`, note: dateNote(d, day) })),
     ].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
 
-    $("#board-next").replaceChildren(...(items.length
-      ? items.map((i) => el("button", { type: "button", class: "next-item", onclick: () => goToDay(i.day) },
-          el("span", { class: "next-when" }, whenText(i.day)),
-          el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, i.note) : null)))
-      : [el("p", { class: "next-empty" }, "Найближчих планів поки немає. Відкрийте хотілку через «⋯» і поставте їй дату.")]));
+    $("#board-next").replaceChildren(...items.map((i) =>
+      el("button", { type: "button", class: "next-item", onclick: () => goToDay(i.day) },
+        el("span", { class: "next-when" }, whenText(i.day)),
+        el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, i.note) : null))));
+    $("#board-next").hidden = items.length === 0;
+    $("#board-pet").hidden = items.length > 0;
+    if (!items.length) {
+      const lines = [
+        "Планів поки немає, тож хом'ячок тренується за вас",
+        "Поки ви вирішуєте, хом'ячок уже при ділі",
+        "Хом'ячок нагадує: медова паличка сама себе не з'їсть",
+      ];
+      $("#pet-line").textContent = lines[Math.floor(Date.now() / 86400000) % lines.length];
+      startPet();
+    }
 
     const days = togetherDays();
     const stat = (n, label) => el("div", {}, el("b", {}, n), label);

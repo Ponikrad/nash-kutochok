@@ -126,6 +126,74 @@ textarea { resize: vertical; }
 .next-what small { display: block; font-weight: 500; font-size: .8rem; color: var(--chalk-dim); }
 .next-empty { margin: 0; color: var(--chalk-dim); font-size: .95rem; max-width: 30ch; }
 
+/* ---------- хом'ячок на дошці ---------- */
+.pet { margin: -.3rem 0 .9rem; }
+.pet-scene { display: block; width: 100%; max-width: 380px; height: auto; overflow: visible; }
+.pet-scene .ground { stroke: rgba(244, 234, 217, .28); stroke-width: 1.6; stroke-dasharray: 2 6; stroke-linecap: round; }
+.pet-scene .stand { fill: none; stroke: var(--chalk-dim); stroke-width: 2.6; stroke-linecap: round; }
+.pet-scene .rim { fill: rgba(244, 234, 217, .03); stroke: var(--chalk); stroke-width: 2.4; }
+.pet-scene .tread { fill: none; stroke: var(--chalk-dim); stroke-width: 3.2; stroke-dasharray: 2.5 5.5; }
+.pet-scene .spokes { fill: none; stroke: rgba(244, 234, 217, .45); stroke-width: 1.4; }
+.pet-scene .hub { fill: var(--chalk); }
+.pet-scene .wheel { transform-box: fill-box; transform-origin: center; }
+.pet-scene.run .wheel { animation: wheel-spin .8s linear infinite; }
+@keyframes wheel-spin { to { transform: rotate(360deg); } }
+
+.pet-scene .stick { stroke: #b98a5e; stroke-width: 3; stroke-linecap: round; }
+.pet-scene .honey-body { fill: #df9f43; stroke: #f2cf86; stroke-width: 1.4; }
+.pet-scene .seeds ellipse { fill: #f8e3b2; }
+.pet-scene .gloss { stroke: rgba(255, 255, 255, .4); stroke-width: 2.4; stroke-linecap: round; }
+.pet-scene .holder { stroke: var(--chalk-dim); stroke-width: 2.6; stroke-linecap: round; }
+
+.pet-scene .ham-move { transform: translate(60px, 93px); }
+.pet-scene .fur { fill: #d9a35f; stroke: rgba(244, 234, 217, .6); stroke-width: 1.1; }
+.pet-scene .belly { fill: #f4ead9; }
+.pet-scene .ear-in { fill: #edc9a3; }
+.pet-scene .cheek { fill: #eec08f; opacity: .9; }
+.pet-scene .eye-d { fill: #1a120e; }
+.pet-scene .eye-h { fill: #fff; }
+.pet-scene .nose { fill: #8a5a44; }
+.pet-scene .whisk { fill: none; stroke: rgba(244, 234, 217, .7); stroke-width: .8; stroke-linecap: round; }
+.pet-scene .ham-flip, .pet-scene .leg, .pet-scene .ham-head, .pet-scene .eye { transform-box: fill-box; }
+.pet-scene .ham-flip { transform-origin: center bottom; transition: transform .3s ease; }
+.pet-scene .ham-flip.back { transform: scaleX(-1); }
+.pet-scene .leg { transform-origin: center top; }
+.pet-scene .eye { transform-origin: center; animation: blink 4.5s infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
+.pet-scene.run .la { animation: leg .18s ease-in-out infinite alternate; }
+.pet-scene.run .lb { animation: leg .18s ease-in-out infinite alternate-reverse; }
+.pet-scene.run .ham-bob { animation: bob .18s ease-in-out infinite alternate; }
+.pet-scene.walk .la { animation: leg .32s ease-in-out infinite alternate; }
+.pet-scene.walk .lb { animation: leg .32s ease-in-out infinite alternate-reverse; }
+.pet-scene.walk .ham-bob { animation: bob .32s ease-in-out infinite alternate; }
+@keyframes leg { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@keyframes bob { to { transform: translateY(-1.6px); } }
+.pet-scene.hopping .ham-hop { animation: hop .65s ease-in-out; }
+@keyframes hop { 50% { transform: translateY(-17px); } }
+
+.pet-scene .ham-head { transform-origin: 20% 90%; }
+.pet-scene.nibble .ham-head { animation: nibble .26s ease-in-out infinite alternate; }
+@keyframes nibble { from { transform: rotate(-4deg) translateY(-1px); } to { transform: rotate(5deg) translateY(1px); } }
+.pet-scene.nibble .cheek { animation: cheeks .52s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes cheeks { to { transform: scale(1.35); } }
+.pet-scene .crunch { font: 700 17px var(--hand); fill: var(--chalk); opacity: 0; }
+.pet-scene.nibble .crunch { animation: crunch 1.2s ease-out infinite; }
+@keyframes crunch { 0% { opacity: 0; transform: translateY(6px); } 25% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+.pet-scene .crumbs circle { fill: #f2cf86; opacity: 0; }
+.pet-scene.nibble .crumbs circle { animation: crumb .9s ease-in infinite; }
+.pet-scene.nibble .crumbs circle:nth-child(2) { animation-delay: .25s; }
+.pet-scene.nibble .crumbs circle:nth-child(3) { animation-delay: .5s; }
+.pet-scene.nibble .crumbs circle:nth-child(4) { animation-delay: .7s; }
+@keyframes crumb { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(17px); } }
+
+.pet-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; margin-top: .5rem; }
+.pet-line { margin: 0; color: var(--chalk-dim); font-size: .95rem; }
+.pet-plan {
+  font: 700 1.25rem var(--hand); color: var(--latte); background: none; border: none; padding: 0; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+}
+
 .board-foot {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .7rem;
   padding-top: .9rem; border-top: 1.5px dashed rgba(244, 234, 217, .18);

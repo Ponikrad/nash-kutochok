@@ -50,8 +50,17 @@
 ## Деплой
 `git push` у `main` → GitHub Pages за ~1–2 хв. Застосунок сам підхоплює нову версію: SW з `updateViaCache: "none"`, `reg.update()` при поверненні у вкладку, перезавантаження на `controllerchange`. Не забудь підняти версію кешу в `sw.js`.
 
+### Якщо сесія може пушити лише у свою гілку (Claude Code у хмарі)
+GitHub Pages публікує **тільки `main`**. Тому: закоміть у свою гілку (`claude/...`), запушь її і відкрий PR у `main` (`gh pr create --base main`). Потім дай Ареку посилання на PR, щоб він його змерджив. Поки PR не злитий, на сайті нічого не зміниться. Не кажи «задеплоєно», доки зміни не в `main`.
+
 ## Як тестувати локально
 `python3 -m http.server` у корені + Playwright. Для демо-режиму підміняй `config.js` з порожнім ключем, дані будуть у `localStorage`. Дивитися на мобільній ширині (~390px): перевіряти, що `document.documentElement.scrollWidth === innerWidth`, бо раніше поле дати на Android розпирало сторінку.
+
+### У хмарній сесії (без доступу до CDN)
+- `cdn.jsdelivr.net` і `fonts.googleapis.com` там заблоковані. Демо-режим це не ламає: при порожньому ключі `app.js` не викликає `supabase-js`, тож помилка завантаження скрипта ні на що не впливає.
+- Без Google Fonts скриншоти рендеряться запасними шрифтами. Щоб бачити справжній вигляд, постав `@fontsource-variable/manrope` і `@fontsource-variable/caveat` з npm і через `page.route` підміни запит до `fonts.googleapis.com/css` на локальний CSS з `@font-face`, який вказує на ці `.woff2`.
+- QR-код у налаштуваннях вантажиться з jsDelivr (`qrcode-generator@1.4.4`). У тесті його можна віддати з npm-пакета через `page.route`.
+- Реальний Supabase з хмари недоступний. Вхід, базу і push перевіряє Арек на своєму телефоні.
 
 ## Відомі нюанси
 - Firefox на Android ігнорує динамічний `theme-color`. Chrome підхоплює, тому застосунок ставили через Chrome.

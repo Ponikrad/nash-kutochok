@@ -778,7 +778,7 @@ html[data-theme="dark"] .bean.on path { stroke: #241a14; }
 .lightbox img { display: block; max-width: 100%; max-height: 75vh; margin: 0 auto; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .lb-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .9rem 1.1rem; flex-wrap: wrap; }
 .lb-caption { font: 700 1.7rem var(--hand); }
-.lb-actions { display: flex; gap: .5rem; }
+.lb-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* ============================================================
    НАША ІСТОРІЯ

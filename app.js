@@ -2084,7 +2084,24 @@
     ].filter(Boolean).join(" · ");
     $("#lightbox").hidden = false;
   }
+  // підпис і дату вже доданого фото можна змінити
+  function openEditPhoto(p) {
+    const caption = el("input", { value: p.caption || "", maxlength: 140, placeholder: "Підпис (необов'язково)", "aria-label": "Підпис" });
+    const date = el("input", { type: "date", value: p.taken_on || "", "aria-label": "Дата фото" });
+    const wish = p.wish_id && state.wishes.find((w) => w.id === p.wish_id);
+    const hint = wish && wish.done && el("p", { class: "muted small" },
+      "Це спогад до хотілки: в «Нашій історії» він стоїть на даті здійснення. Її міняють у меню «⋯» самої хотілки.");
+    openEditModal("Змінити фото", [caption, date, hint], async () => {
+      const patch = { caption: caption.value.trim() || null, taken_on: date.value || null };
+      await api.update("photos", p.id, patch);
+      Object.assign(p, patch);
+      renderPhotos();
+      if (state.openPhoto) openLightbox(p);
+    });
+  }
+
   const closeLightbox = () => { $("#lightbox").hidden = true; state.openPhoto = null; };
+  $("#lb-edit").addEventListener("click", () => state.openPhoto && openEditPhoto(state.openPhoto));
   $("#lb-close").addEventListener("click", closeLightbox);
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLightbox(); closeModal(); closeSheet(); } });

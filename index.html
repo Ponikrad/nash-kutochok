@@ -595,7 +595,12 @@
   <!-- Перегляд фото -->
   <div id="lightbox" class="lightbox" hidden>
     <div class="lightbox-inner">
-      <img id="lb-img" alt="" />
+      <div id="lb-stage" class="lb-stage">
+        <img id="lb-img" alt="" draggable="false" />
+        <button type="button" id="lb-prev" class="lb-nav prev" aria-label="Попереднє фото">‹</button>
+        <button type="button" id="lb-next" class="lb-nav next" aria-label="Наступне фото">›</button>
+        <span id="lb-count" class="lb-count"></span>
+      </div>
       <div class="lb-bar">
         <div>
           <div id="lb-caption" class="lb-caption"></div>

@@ -224,7 +224,8 @@
     const first = $("#modal-card").querySelector("textarea, input:not([type=file])");
     if (first) first.focus();
   }
-  const closeModal = () => { $("#modal").hidden = true; };
+  // закрили вікно — те, чим поділились, більше не пропонуємо
+  const closeModal = () => { $("#modal").hidden = true; sessionStorage.removeItem("shared"); };
   $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
 
   // ---------- форми за «+» (кіно, фото) ----------
@@ -261,6 +262,61 @@
     $("#login").focus();
   }
 
+  // ---------- посилання ----------
+  const URL_RE = /https?:\/\/[^\s<>"]+/g;
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+  const plainLinks = (text) => text.replace(URL_RE, hostOf);
+  // у примітках замість довгої адреси — клікабельна назва сайту
+  function linkify(text) {
+    const out = [];
+    let from = 0;
+    for (const m of text.matchAll(URL_RE)) {
+      const url = m[0].replace(/[.,;:!?]+$/, "");
+      out.push(text.slice(from, m.index),
+        el("a", { class: "note-link", href: url, target: "_blank", rel: "noopener noreferrer", onclick: (e) => e.stopPropagation() }, "🔗 " + hostOf(url)));
+      from = m.index + url.length;
+    }
+    out.push(text.slice(from));
+    return out;
+  }
+
+  // ---------- «Поділитися» з інших застосунків ----------
+  // Android відкриває сайт з ?title=&text=&url= (share_target у маніфесті). Запам'ятовуємо, щоб пережити вхід
+  (function catchShare() {
+    const q = new URLSearchParams(location.search);
+    const keys = ["title", "text", "url"];
+    const [title, text, url] = keys.map((k) => (q.get(k) || "").trim());
+    if (!title && !text && !url) return;
+    sessionStorage.setItem("shared", JSON.stringify({ title, text, url }));
+    keys.forEach((k) => q.delete(k));
+    history.replaceState(null, "", location.pathname + (String(q) ? "?" + q : "") + location.hash);
+  })();
+
+  // посилання часто приходить у text, а не в url; слова біля нього — це назва
+  function readShare({ title, text, url }) {
+    const links = [...new Set([url, text, title].join(" ").match(URL_RE) || [])];
+    const words = [title, text].map((s) => s.replace(URL_RE, " ").trim()).find(Boolean) || "";
+    const [first = "", ...rest] = words.split("\n").map((s) => s.trim()).filter(Boolean);
+    return { title: first.slice(0, 120), note: [...rest, ...links].join("\n") };
+  }
+
+  function openSharedWish() {
+    const raw = sessionStorage.getItem("shared");
+    if (!raw) return;
+    const shared = readShare(JSON.parse(raw));
+    const title = el("input", { value: shared.title, maxlength: 120, required: true, placeholder: "Як назвемо?", "aria-label": "Назва" });
+    const note = el("textarea", { rows: 3, placeholder: "Деталі (необов'язково)", "aria-label": "Деталі" }, shared.note);
+    const cat = el("select", { "aria-label": "Категорія" }, options(CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label}`]), "other"));
+    openEditModal("Нова хотілка", [title, note, cat], async () => {
+      const row = await api.insert("wishes", {
+        title: title.value.trim(), note: note.value.trim() || null, category: cat.value, done: false, author_name: author(),
+      });
+      state.wishes.unshift(row);
+      if (state.status === "done") setStatus("todo");
+      renderWishesAll();
+    });
+  }
+
   async function showApp(user) {
     state.user = user;
     state.me = loginOf(user.email);
@@ -280,6 +336,7 @@
     renderPhotos();
     renderInstallHint();
     openTabFromHash();
+    openSharedWish();
     loadedAt = urlsAt = Date.now();
   }
 
@@ -417,7 +474,7 @@
       el("div", { class: "wish-tile", "aria-hidden": "true" }, c.icon),
       el("div", { class: "wish-body" },
         el("div", { class: "wish-title" }, w.title),
-        w.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, w.note),
+        w.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, linkify(w.note)),
         el("div", { class: "wish-meta" },
           w.planned_for && el("button", {
             type: "button", class: "plan-badge" + (overdue ? " overdue" : ""),
@@ -428,7 +485,7 @@
         ),
         w.done && w.memory_text && el("blockquote", { class: "memory" }, w.memory_text),
         memPhotos.length > 0 && el("div", { class: "thumbs" },
-          memPhotos.slice(0, 6).map((p) => el("img", { src: p.url, alt: "", loading: "lazy", onclick: () => openLightbox(p) }))
+          memPhotos.slice(0, 6).map((p) => el("img", { src: p.url, alt: "", loading: "lazy", onclick: () => openLightbox(p, memPhotos) }))
         ),
         w.done && !w.memory_text && !memPhotos.length &&
           el("button", { type: "button", class: "link-btn", onclick: () => openMemoryModal(w) }, "Додати спогад")
@@ -460,7 +517,7 @@
     const photos = state.photos.filter((p) => p.wish_id === w.id);
     return el("li", { class: "mem" },
       photos.length
-        ? el("button", { type: "button", class: "mem-photo", onclick: () => openLightbox(photos[0]) },
+        ? el("button", { type: "button", class: "mem-photo", onclick: () => openLightbox(photos[0], photos) },
             el("img", { src: photos[0].url, alt: "", loading: "lazy" }),
             photos.length > 1 && el("span", { class: "mem-count" }, `+${photos.length - 1}`))
         : el("button", { type: "button", class: "mem-photo mem-blank", onclick: () => openMemoryModal(w) },
@@ -798,7 +855,7 @@
     // фото дня, яких ще не видно в самих хотілках
     const loose = (shots[state.calSel] || []).filter((p) => !dayItems.some((w) => w.id === p.wish_id));
     $("#cal-day-photos").replaceChildren(...loose.map((p) =>
-      el("button", { type: "button", class: "cal-shot", "aria-label": p.caption || "Фото", onclick: () => openLightbox(p) },
+      el("button", { type: "button", class: "cal-shot", "aria-label": p.caption || "Фото", onclick: () => openLightbox(p, loose) },
         el("img", { src: p.url, alt: "", loading: "lazy" }))));
     $("#cal-sheet-title").textContent = "На " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }).format(parseYmd(state.calSel));
     const [sy, sm] = splitYmd(state.calSel);
@@ -822,7 +879,7 @@
     $("#cal-upcoming").replaceChildren(...up.map((x) =>
       el("li", { class: x.special ? "special" : "", onclick: () => goToDay(x.day) },
         el("span", { class: "up-date" }, daysUntil(x.day) <= 1 ? untilText(x.day) : fmtDay(x.day)),
-        el("span", {}, x.text, x.note ? el("span", { class: "muted small" }, ` · ${x.note}`) : null))
+        el("span", {}, x.text, x.note ? el("span", { class: "muted small" }, ` · ${plainLinks(x.note)}`) : null))
     ));
     $("#cal-upcoming-box").hidden = up.length === 0;
     renderDatesList();
@@ -895,8 +952,8 @@
     return k;
   }
 
-  function storyCard(e) {
-    const shot = (p) => el("button", { type: "button", class: "st-img", "aria-label": p.caption || "Відкрити фото", onclick: () => openLightbox(p) },
+  function storyCard(e, all) {
+    const shot = (p) => el("button", { type: "button", class: "st-img", "aria-label": p.caption || "Відкрити фото", onclick: () => openLightbox(p, all) },
       el("img", { src: p.url, alt: "", loading: "lazy" }));
     if (e.type === "start") return el("div", { class: "st-start" },
       el("b", {}, "Тут усе почалося"), el("span", {}, fmtDate(e.day)));
@@ -926,14 +983,15 @@
     const t = today(), out = [];
     let month = "";
     const nice = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" });
-    storyEvents().forEach((e) => {
+    const events = storyEvents(), all = events.flatMap((e) => e.photos || []);
+    events.forEach((e) => {
       const m = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(parseYmd(e.day));
       if (m !== month) { month = m; out.push(el("li", { class: "st-month" }, m)); }
       const n = cfg.TOGETHER_SINCE ? dayNum(e.day) : 0;
       out.push(el("li", { class: "st-item is-" + e.type },
         knot(e.type === "start" || e.type === "mile"),
         e.type !== "start" && el("div", { class: "st-when" }, el("span", {}, nice.format(parseYmd(e.day))), n > 0 && el("small", {}, `день ${n}`)),
-        storyCard(e)));
+        storyCard(e, all)));
     });
     out.push(el("li", { class: "st-item is-now" }, knot(true),
       el("div", { class: "st-today" }, el("b", {}, "Сьогодні"),
@@ -1347,7 +1405,7 @@
     $("#board-next").replaceChildren(...items.map((i) =>
       el("button", { type: "button", class: "next-item", onclick: () => goToDay(i.day) },
         el("span", { class: "next-when" }, whenText(i.day)),
-        el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, i.note) : null))));
+        el("span", { class: "next-what" }, i.what, i.note ? el("small", {}, plainLinks(i.note)) : null))));
     $("#board-next").hidden = items.length === 0;
     $("#board-pet").hidden = false;
     if (!items.length) {
@@ -1935,7 +1993,7 @@
           m.status !== "want" && el("button", { class: "icon-btn", title: "Повернути в «Хочемо»", "aria-label": "Повернути в «Хочемо»", onclick: () => setMediaStatus(m, "want") }, "↺"),
           el("button", { class: "icon-btn", title: "Змінити", "aria-label": "Змінити", onclick: () => openEditMedia(m) }, "✎"),
           el("button", { class: "icon-btn", title: "Видалити", "aria-label": "Видалити", onclick: () => removeMedia(m) }, "✕")),
-        m.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, m.note),
+        m.note && el("div", { class: "wish-note", onclick: (e) => e.currentTarget.classList.toggle("open") }, linkify(m.note)),
         series && m.status === "watching" && el("div", { class: "tk-seat" },
           "зупинились на ", el("b", {}, m.progress || "—"),
           el("button", { type: "button", class: "link-btn", onclick: () => editProgress(m) }, "змінити")),
@@ -2072,7 +2130,19 @@
     renderPhotos();
   });
 
-  function openLightbox(p) {
+  // list — по чому гортати: альбом, один спогад, день календаря чи вся історія
+  let lbList = [];
+  function openLightbox(p, list = state.photos) {
+    lbList = list.some((x) => x.id === p.id) ? list : [p];
+    showPhoto(p);
+    $("#lightbox").hidden = false;
+  }
+  const lbIndex = () => lbList.findIndex((x) => state.openPhoto && x.id === state.openPhoto.id);
+  function stepPhoto(d) {
+    const next = lbList[lbIndex() + d];
+    if (next) showPhoto(next);
+  }
+  function showPhoto(p) {
     state.openPhoto = p;
     const wish = p.wish_id && state.wishes.find((w) => w.id === p.wish_id);
     $("#lb-img").src = p.url;
@@ -2082,7 +2152,12 @@
       p.author_name && `додав(ла) ${p.author_name}`,
       wish && "спогад до хотілки",
     ].filter(Boolean).join(" · ");
-    $("#lightbox").hidden = false;
+    const i = lbIndex(), many = lbList.length > 1;
+    $("#lb-count").textContent = many ? `${i + 1} / ${lbList.length}` : "";
+    $("#lb-prev").hidden = !many || i === 0;
+    $("#lb-next").hidden = !many || i === lbList.length - 1;
+    // сусідні вантажимо наперед, щоб гортання не чекало
+    [lbList[i - 1], lbList[i + 1]].forEach((n) => { if (n) new Image().src = n.url; });
   }
   // підпис і дату вже доданого фото можна змінити
   function openEditPhoto(p) {
@@ -2096,12 +2171,32 @@
       await api.update("photos", p.id, patch);
       Object.assign(p, patch);
       renderPhotos();
-      if (state.openPhoto) openLightbox(p);
+      if (state.openPhoto) showPhoto(p);
     });
   }
 
   const closeLightbox = () => { $("#lightbox").hidden = true; state.openPhoto = null; };
   $("#lb-edit").addEventListener("click", () => state.openPhoto && openEditPhoto(state.openPhoto));
+  $("#lb-prev").addEventListener("click", () => stepPhoto(-1));
+  $("#lb-next").addEventListener("click", () => stepPhoto(1));
+  document.addEventListener("keydown", (e) => {
+    if ($("#lightbox").hidden || !$("#modal").hidden) return;
+    if (e.key === "ArrowLeft") stepPhoto(-1);
+    if (e.key === "ArrowRight") stepPhoto(1);
+  });
+  // свайп по фото: вліво — наступне, вправо — попереднє
+  let swipe = null;
+  const lbStage = $("#lb-stage");
+  lbStage.addEventListener("pointerdown", (e) => {
+    swipe = e.isPrimary && !e.target.closest("button") ? { x: e.clientX, y: e.clientY } : null;
+  });
+  lbStage.addEventListener("pointercancel", () => { swipe = null; });
+  lbStage.addEventListener("pointerup", (e) => {
+    if (!swipe || !e.isPrimary) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepPhoto(dx < 0 ? 1 : -1);
+  });
   $("#lb-close").addEventListener("click", closeLightbox);
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeLightbox(); closeModal(); closeSheet(); } });

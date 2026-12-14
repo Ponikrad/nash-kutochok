@@ -740,36 +740,79 @@
   // Дошка: привітання, найближчі плани і дати, маленька статистика
   function renderBanner() { renderBoard(); }
 
-  // Хом'ячок: колесо → стрибок → до медової палички → хрум → назад, і так по колу
+  // Джек 🐹: вдень біжить у колесі, їсть насіння, вмивається й роззирається; з 20:00 до 7:00 спить. Дотик: реакція.
+  const isNight = () => { const h = new Date().getHours(); return h >= 20 || h < 7; };
   let petStarted = false;
   function startPet() {
     if (petStarted) return;
     petStarted = true;
     const scene = document.querySelector(".pet-scene");
-    const mv = $("#ham-move"), flip = scene.querySelector(".ham-flip");
-    const P = { wheel: [60, 93], out: [122, 104], stick: [223, 104] };
+    const mv = $("#pet-jack"), flip = scene.querySelector(".ham-flip"), wheel = $("#pet-wheel"), say = $("#pet-say");
+    const POS = { wheel: [62, 138], out: [124, 150], sit: [160, 150], sleep: [236, 150] };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let epoch = 0, target = 0, spd = 0, ang = 0, last = 0, raf = 0;
+    const CANCEL = {};
+    const wait = (ms) => { const t = epoch; return new Promise((res, rej) => setTimeout(() => (t === epoch ? res() : rej(CANCEL)), ms)); };
     const place = ([x, y], ms = 0, ease = "linear") => {
       mv.style.transition = ms ? `transform ${ms}ms ${ease}` : "none";
       mv.style.transform = `translate(${x}px, ${y}px)`;
     };
-    const mode = (m) => { scene.classList.remove("run", "walk", "nibble", "hopping"); if (m) scene.classList.add(m); };
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const pose = (p) => { scene.dataset.pose = p; };
+    const face = (back) => flip.classList.toggle("back", !!back);
+    const setTime = (t) => { scene.dataset.time = t; };
+
+    // колесо розганяється й докочується по інерції (rAF працює лише поки воно рухається)
+    const tick = (t) => {
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      spd += (target - spd) * Math.min(1, dt * (target > spd ? 3 : 1.4));
+      ang = (ang + spd * dt) % 360;
+      wheel.setAttribute("transform", `rotate(${ang.toFixed(1)} 62 90)`);
+      raf = target > 0 || spd > 0.5 ? requestAnimationFrame(tick) : 0;
+    };
+    const mode = (m) => {
+      scene.dataset.mode = m || "";
+      target = m === "run" ? 420 : 0;
+      if (target && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+
+    async function lifeLoop() {
+      for (;;) {
+        if (isNight()) {
+          setTime("night"); mode(""); face(false); scene.classList.remove("stuffed"); pose("sleep"); place(POS.sleep);
+          while (isNight()) await wait(30000);
+          setTime("day"); pose("side"); place(POS.wheel);
+          await wait(600);
+        }
+        setTime("day"); scene.classList.remove("stuffed"); pose("side"); face(false); place(POS.wheel);
+        mode("run"); await wait(5200);
+        mode("hop"); place(POS.out, 650, "ease-out"); await wait(700);
+        mode("walk"); place(POS.sit, 1500); await wait(1500);
+        mode(""); await wait(250);
+        pose("sit"); mode("look"); await wait(1500);
+        mode("eat"); await wait(4500);
+        scene.classList.add("stuffed"); mode("wash"); await wait(2700);
+        mode("stand"); await wait(3400);
+        mode(""); pose("side"); face(true); await wait(350);
+        mode("walk"); place(POS.out, 1500); await wait(1500);
+        face(false); mode("hop"); place(POS.wheel, 650, "ease-in"); await wait(700);
+      }
+    }
+
+    scene.addEventListener("click", () => {
+      if (reduced) return;
+      say.textContent = scene.dataset.pose === "sleep" ? "мрр…" : ["піп!", "піп-піп!", "хрум?"][Math.floor(Math.random() * 3)];
+      scene.classList.remove("react"); void scene.getBoundingClientRect(); scene.classList.add("react");
+      setTimeout(() => scene.classList.remove("react"), 1400);
+      if (navigator.vibrate) navigator.vibrate(12);
+    });
 
     $("#pet-plan").addEventListener("click", () => goToDay(today()));
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { place(P.stick); return; }
-
-    (async function loop() {
-      place(P.wheel);
-      for (;;) {
-        flip.classList.remove("back"); mode("run"); await wait(4600);
-        mode("hopping"); place(P.out, 650, "ease-out"); await wait(650);
-        mode("walk"); place(P.stick, 1900); await wait(1900);
-        mode("nibble"); await wait(3800);
-        mode(""); flip.classList.add("back"); await wait(400);
-        mode("walk"); place(P.out, 1900); await wait(1900);
-        mode("hopping"); place(P.wheel, 650, "ease-in"); await wait(700);
-      }
-    })();
+    if (reduced) {
+      const night = isNight();
+      setTime(night ? "night" : "day"); mode(""); pose(night ? "sleep" : "sit"); place(night ? POS.sleep : POS.sit);
+      return;
+    }
+    lifeLoop().catch((e) => { if (e !== CANCEL) console.error(e); });
   }
 
   function greeting() {
@@ -806,11 +849,13 @@
     $("#board-pet").hidden = items.length > 0;
     if (!items.length) {
       const lines = [
-        "Планів поки немає, тож хом'ячок тренується за вас",
-        "Поки ви вирішуєте, хом'ячок уже при ділі",
-        "Хом'ячок нагадує: медова паличка сама себе не з'їсть",
+        "Планів поки немає, тож Джек тренується за вас",
+        "Поки ви вирішуєте, Джек уже при ділі",
+        "Джек нагадує: насінинка сама себе не з'їсть",
       ];
-      $("#pet-line").textContent = lines[Math.floor(Date.now() / 86400000) % lines.length];
+      $("#pet-line").textContent = isNight()
+        ? "Джек уже спить. Може, запланувати щось на завтра?"
+        : lines[Math.floor(Date.now() / 86400000) % lines.length];
       startPet();
     }
 

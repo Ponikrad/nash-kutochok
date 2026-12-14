@@ -557,7 +557,7 @@ main { max-width: var(--col); margin: 0 auto; padding: .4rem 1.1rem 3rem; }
 }
 .fab:active { transform: scale(.93); }
 .fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-#tab-media, #tab-photos { padding-bottom: 4.5rem; }
+#tab-calendar, #tab-media, #tab-photos { padding-bottom: 4.5rem; }
 .row { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: end; }
 .row > * { min-width: 0; }
 input[type="date"] { min-width: 0; max-width: 100%; min-height: 2.9rem; -webkit-appearance: none; appearance: none; }
@@ -632,13 +632,26 @@ input[type="date"] { min-width: 0; max-width: 100%; min-height: 2.9rem; -webkit-
 .cal-icons { font-size: .75rem; line-height: 1; display: flex; flex-wrap: wrap; justify-content: center; }
 .cal-icons .is-done { opacity: .4; }
 .cal-today-row { text-align: right; margin-top: -.4rem; }
+/* дні зі спогадами: маленьке фото замість клітинки */
+.cal-cell { position: relative; overflow: hidden; }
+.cal-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cal-cell.photo .cal-num { position: absolute; left: 3px; top: 3px; min-width: 1.35em; padding: 0 .2em; border-radius: 6px; background: rgba(30, 20, 15, .62); color: #f7f0df; font-size: .72rem; line-height: 1.35; text-align: center; }
+.cal-cell.photo .cal-icons { display: none; }
+.cal-cell.photo.sel { box-shadow: none; outline: 3px solid var(--roast); outline-offset: -3px; }
+.cal-cell.photo.today { box-shadow: none; outline: 3px solid var(--latte); outline-offset: -3px; }
+.cal-shots { display: flex; flex-wrap: wrap; gap: .6rem; }
+.cal-shots:empty { display: none; }
+.cal-shot { width: 84px; height: 92px; padding: 4px 4px 12px; border: none; background: #f7f0df; cursor: pointer; transform: rotate(-2deg); box-shadow: 0 5px 12px rgba(42, 28, 21, .25); }
+.cal-shot:nth-child(even) { transform: rotate(2deg); }
+.cal-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
 .cal-day { display: grid; gap: .65rem; }
 .cal-day-title { margin: 0; font: 700 1.8rem/1 var(--hand); }
 .cal-day-title::first-letter { text-transform: uppercase; }
 .cal-day .wish { background: var(--bg); box-shadow: none; }
 .cal-day p { margin: 0; }
-.cal-form { display: grid; gap: .5rem; border-top: 1.5px dashed var(--line); padding-top: .8rem; }
-.cal-form .row { grid-template-columns: 1fr 9.5rem; }
+
+#cal-form .row { grid-template-columns: 1fr 9.5rem; }
 .upcoming h3, .dates-head h3 { margin: 0 0 .5rem; font: 700 1.7rem/1 var(--hand); }
 .upcoming ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .upcoming li {
@@ -751,21 +764,64 @@ html[data-theme="dark"] .bean.on path { stroke: #241a14; }
 .lb-actions { display: flex; gap: .5rem; }
 
 /* ============================================================
-   ЗИМА
+   СЕЗОНИ (html[data-season] ставить app.js, по три місяці)
    ============================================================ */
-.hat, .roofsnow { display: none; }
-html.winter .hat, html.winter .roofsnow { display: inline; }
-html.winter #board { padding-top: 2.3rem; }
-html.winter #board .cup-art { top: 2.1rem; }
-html.winter #board > :not(.snow):not(.garland):not(.cup-art) { position: relative; z-index: 1; } /* сніг під текстом */
-.snow, .garland { display: none; pointer-events: none; }
-html.winter .snow { display: block; position: absolute; inset: 0; overflow: hidden; }
-.snow span { position: absolute; top: 0; height: 100%; width: var(--s); animation: snow var(--t) linear var(--d) infinite; }
-.snow span::before { content: ""; position: absolute; top: calc(-1 * var(--s)); width: var(--s); height: var(--s); border-radius: 50%; background: #fff8ec; }
-@keyframes snow { to { transform: translate(var(--x), 102%); } }
-html.winter .garland { display: block; position: absolute; left: 0; top: 2px; width: 100%; height: 40px; overflow: visible; }
+.pet-defs { position: absolute; }
+.roofsnow, .prop { display: none; }
+html[data-season="winter"] .roofsnow,
+html[data-season="winter"] .p-winter,
+html[data-season="spring"] .p-spring,
+html[data-season="summer"] .p-summer,
+html[data-season="autumn"] .p-autumn { display: inline; }
+.pet-scene[data-time=night] .sun { display: none; }
+.butterfly { animation: kk-butterfly 3.6s ease-in-out infinite; }
+@keyframes kk-butterfly { 25% { transform: translate(-7px, -6px) scaleX(.55); } 50% { transform: translate(3px, -10px); } 75% { transform: translate(8px, -3px) scaleX(.55); } }
+
+/* місце під прикрасу вгорі дошки */
+#board { padding-top: 2.3rem; }
+#board .cup-art { top: 2.1rem; }
+#board > :not(.fall):not(.garland):not(.cup-art) { position: relative; z-index: 1; } /* те, що летить, під текстом */
+.garland { position: absolute; left: 0; top: 2px; width: 100%; height: 40px; overflow: visible; pointer-events: none; }
 .bulb { animation: glow 3.2s ease-in-out var(--d) infinite; }
 @keyframes glow { 50% { opacity: .45; } }
+
+.fall { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fall span { position: absolute; top: 0; height: 100%; width: var(--s); animation: kk-drift var(--t) linear var(--d) infinite; }
+.fall span::before { content: ""; position: absolute; top: calc(-2 * var(--s)); width: var(--s); height: var(--s); border-radius: 50%; background: var(--c); }
+@keyframes kk-drift { to { transform: translate(var(--x), 105%); } }
+.fall.spring span::before { height: calc(var(--s) * .7); border-radius: 100% 0 100% 0; animation: kk-flutter 2.4s ease-in-out infinite alternate; }
+.fall.autumn span::before { border-radius: 0 85% 0 85%; animation: kk-flutter 1.9s ease-in-out infinite alternate; }
+@keyframes kk-flutter { from { transform: translateX(-5px) rotate(-40deg); } to { transform: translateX(5px) rotate(130deg); } }
+/* влітку не падає, а літають світлячки */
+.fall.summer span { top: var(--y); height: auto; animation: kk-firefly var(--t) ease-in-out var(--d) infinite alternate; }
+.fall.summer span::before { top: 0; box-shadow: 0 0 8px 3px rgba(255, 214, 110, .55); animation: glow 2.2s ease-in-out var(--d) infinite; }
+@keyframes kk-firefly { to { transform: translate(var(--x), var(--dy)); } }
+
+/* ============================================================
+   СВЯТКУВАННЯ
+   ============================================================ */
+.party { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 1.5rem; background: rgba(30, 20, 15, .55); cursor: pointer; }
+.party-card {
+  display: grid; justify-items: center; gap: .15rem; width: min(280px, 100%); padding: 1rem 1rem 1.2rem; text-align: center;
+  border-radius: var(--r-lg); background: #2c1e17; color: #f4ead9; box-shadow: 0 18px 40px rgba(0, 0, 0, .4);
+  animation: kk-pop .4s cubic-bezier(.3, 1.6, .5, 1);
+}
+.party-card b { font: 700 2.6rem/1 var(--hand); }
+.party-card > span { font-weight: 600; font-size: .9rem; color: #d9c5a8; word-break: break-word; }
+.party .pet-scene { width: 190px; margin: 0; animation: kk-cheer .6s ease-in-out .2s 4; }
+.party .pet-scene .set { display: none; }
+.party .pet-scene .arms { transform: translateY(1px); }
+.party .pet-scene .arm-l { transform: translate(-5px, -5px) rotate(-55deg); }
+.party .pet-scene .arm-r { transform: translate(5px, -5px) rotate(55deg); }
+.party-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.party-rain span { position: absolute; top: -40px; width: var(--s); height: var(--s); animation: kk-rain var(--t) cubic-bezier(.4, .2, .8, 1) var(--d) both; }
+.party-rain svg { width: 100%; height: 100%; }
+.party-rain ellipse { fill: var(--c); }
+.party-rain path { fill: none; stroke: #f4ead9; stroke-width: 1.3; stroke-linecap: round; }
+@keyframes kk-pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes kk-cheer { 40% { transform: translateY(-16px); } }
+@keyframes kk-rain { to { transform: translateY(calc(100vh + 80px)) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .party-rain { display: none; } }
 
 /* ============================================================
    ДРІБНИЦІ
@@ -873,7 +929,7 @@ html[data-theme="dark"] .modal { background: rgba(0, 0, 0, .6); }
   .board .cup-art { width: 46px; height: 42px; }
   .install-hint { padding: .65rem .75rem; gap: .65rem; }
   .install-ic img { width: 36px; height: 36px; }
-  .row, .cal-form .row, #media-form .row { grid-template-columns: 1fr; }
+  .row, #cal-form .row, #media-form .row { grid-template-columns: 1fr; }
   .row input[type="date"] { width: 100%; }
   .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem .8rem; }
   .cal-grid, .cal-week { gap: .22rem; }

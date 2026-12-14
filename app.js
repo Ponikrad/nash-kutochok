@@ -482,13 +482,48 @@
       patchMedia(m, { title: title.value.trim() || m.title, note: note.value.trim() || null, kind: kind.value }));
   }
 
+  // Здійснили: Джек радіє, сиплються кавові зернята; дотик закриває одразу
+  function celebrate(w) {
+    const scene = $("#board-pet .pet-scene").cloneNode(true);
+    const jack = scene.querySelector("#pet-jack");
+    scene.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    jack.style.transition = "none";
+    jack.style.transform = "translate(160px, 150px)";
+    scene.setAttribute("class", "pet-scene react");
+    scene.setAttribute("viewBox", "118 68 84 86");
+    Object.assign(scene.dataset, { pose: "sit", mode: "stand", time: "day" });
+    scene.querySelector(".say").textContent = "ура!";
+
+    const rain = el("div", { class: "party-rain" });
+    const tones = ["#7a5236", "#97704c", "#c29b72", "#5d3d28"];
+    for (let i = 0; i < 46; i++) {
+      const bean = el("span");
+      bean.innerHTML = BEAN;
+      bean.style.cssText = `left:${Math.random() * 100}%;--s:${14 + Math.random() * 14}px;--t:${1.3 + Math.random() * 1.2}s;--d:${Math.random() * 0.9}s;--r:${Math.random() * 720 - 360}deg;--c:${pickRandom(tones)}`;
+      rain.append(bean);
+    }
+    const box = el("div", { class: "party", role: "status" }, rain,
+      el("div", { class: "party-card" }, scene, el("b", {}, "Здійснили!"), el("span", {}, w.title)));
+    document.body.append(box);
+    try { navigator.vibrate?.([30, 50, 30]); } catch {}
+
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); box.remove(); resolve(); };
+      const timer = setTimeout(done, 2800);
+      box.addEventListener("click", done);
+    });
+  }
+
   async function toggleWish(w) {
     const patch = { done: !w.done, done_at: !w.done ? new Date().toISOString() : null };
     try {
       await api.update("wishes", w.id, patch);
       Object.assign(w, patch);
       renderWishesAll();
-      if (patch.done) openMemoryModal(w, true);
+      if (patch.done) {
+        await celebrate(w);
+        openMemoryModal(w, true);
+      }
     } catch (e) { toast("Не вдалося: " + e.message); }
   }
 
@@ -670,6 +705,8 @@
     document.querySelector('.tab[data-tab="calendar"]').click();
   }
 
+  const doneDayOf = (w) => (w.done_at ? ymd(new Date(w.done_at)) : "");
+
   function renderCalendar() {
     const m = state.calMonth, y = m.getFullYear(), mo = m.getMonth();
     $("#cal-title").textContent = new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric" }).format(m);
@@ -678,6 +715,14 @@
     state.wishes.forEach((w) => { if (w.planned_for) (byDay[w.planned_for] ||= []).push(w); });
     const datesByDay = {};
     allDates().forEach((d) => { const k = occInMonth(d, y, mo + 1); if (k) (datesByDay[k] ||= []).push(d); });
+
+    // фото-спогади по днях
+    const shots = {};
+    state.photos.forEach((p) => {
+      const w = p.wish_id && state.wishes.find((x) => x.id === p.wish_id);
+      const k = p.taken_on || (w && w.done && doneDayOf(w));
+      if (k) (shots[k] ||= []).push(p);
+    });
 
     const offset = (new Date(y, mo, 1).getDay() + 6) % 7;
     const days = new Date(y, mo + 1, 0).getDate();
@@ -694,9 +739,10 @@
       ].slice(0, 3);
       cells.push(el("button", {
         type: "button",
-        class: ["cal-cell", key === t && "today", key === state.calSel && "sel", items.length && "has", special.length && "special", key < t && "past"].filter(Boolean).join(" "),
+        class: ["cal-cell", key === t && "today", key === state.calSel && "sel", items.length && "has", special.length && "special", key < t && "past", shots[key] && "photo"].filter(Boolean).join(" "),
         onclick: () => { state.calSel = key; renderCalendar(); },
       },
+        shots[key] && el("img", { class: "cal-photo", src: shots[key][0].url, alt: "", loading: "lazy" }),
         el("span", { class: "cal-num" }, d),
         el("span", { class: "cal-icons" }, icons)
       ));
@@ -704,11 +750,18 @@
     $("#cal-grid").replaceChildren(...cells);
 
     $("#cal-day-title").textContent = new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" }).format(parseYmd(state.calSel));
-    const dayItems = byDay[state.calSel] || [];
+    // заплановане на день і здійснене того дня
+    const dayItems = [...new Set([...(byDay[state.calSel] || []), ...state.wishes.filter((w) => w.done && doneDayOf(w) === state.calSel)])];
+    // фото дня, яких ще не видно в самих хотілках
+    const loose = (shots[state.calSel] || []).filter((p) => !dayItems.some((w) => w.id === p.wish_id));
+    $("#cal-day-photos").replaceChildren(...loose.map((p) =>
+      el("button", { type: "button", class: "cal-shot", "aria-label": p.caption || "Фото", onclick: () => openLightbox(p) },
+        el("img", { src: p.url, alt: "", loading: "lazy" }))));
+    $("#cal-sheet-title").textContent = "На " + new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" }).format(parseYmd(state.calSel));
     const [sy, sm] = splitYmd(state.calSel);
     const dayDates = allDates().filter((d) => occInMonth(d, sy, sm) === state.calSel);
     $("#cal-day-list").replaceChildren(...dayDates.map((d) => dateItem(d, state.calSel)), ...dayItems.map(wishItem));
-    $("#cal-day-empty").hidden = dayItems.length + dayDates.length > 0;
+    $("#cal-day-empty").hidden = dayItems.length + dayDates.length + loose.length > 0;
 
     const free = state.wishes.filter((w) => !w.done && !w.planned_for);
     $("#cal-pick").replaceChildren(
@@ -756,6 +809,7 @@
         $("#cal-new").value = "";
       }
       renderWishesAll();
+      closeSheet();
       toast(`Заплановано на ${fmtDay(state.calSel)} 📅`);
     } catch (ex) { toast("Не вдалося: " + ex.message); }
     finally { btn.disabled = false; }
@@ -1006,45 +1060,87 @@
     return fmtDay(day);
   }
 
-  // Зима: з 1 грудня по 7 січня гірлянда, сніг на дошці, шапочка Джеку й сніг на даху
-  const isWinter = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 7); };
-  let decorated = false;
-  function setSeason() {
-    document.documentElement.classList.toggle("winter", isWinter());
-    if (decorated || !isWinter()) return;
-    decorated = true;
-    const board = $("#board"), NS = "http://www.w3.org/2000/svg";
+  // Сезони по три місяці: прикраса вгорі дошки, те, що летить, речі Джека й біля будиночка
+  const SEASONS = {
+    winter: { lines: ["Джек гріється в новій шапочці", "Джек чекає на перший сніг у мисочці"],
+      fall: { count: 30, size: [2, 5], time: [8, 18], colors: ["#fff8ec"] } },
+    spring: { lines: ["Джек нюхає перші квіти", "Джек причепурився до весни"],
+      fall: { count: 18, size: [6, 10], time: [9, 18], colors: ["#fbf3e4", "#e3d5ee", "#f4ead9"] } },
+    summer: { lines: ["Джеку пасує капелюх", "Джек ховається від спеки в тіні"],
+      fall: { count: 16, size: [3, 4.5], time: [4, 8], colors: ["#ffe08a", "#fff0b8"] } },
+    autumn: { lines: ["Джек запасає насіння на зиму", "Джек перевіряє, чи стиглий гарбуз"],
+      fall: { count: 14, size: [8, 13], time: [9, 17], colors: ["#d9a441", "#b9803c", "#9a6b43", "#8e8a4f"] } },
+  };
+  // ?season=spring в адресі показує інший сезон, щоб подивитись наперед
+  function currentSeason() {
+    const asked = new URLSearchParams(location.search).get("season");
+    if (SEASONS[asked]) return asked;
+    return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][new Date().getMonth()];
+  }
 
-    const snow = el("div", { class: "snow", "aria-hidden": "true" });
-    for (let i = 0; i < 30; i++) {
-      const size = 2 + Math.random() * 3, time = 8 + Math.random() * 10, flake = el("span");
-      flake.style.cssText = `left:${Math.random() * 100}%;--s:${size}px;--t:${time}s;--d:${-Math.random() * time}s;--x:${Math.random() * 30 - 15}px;opacity:${0.25 + Math.random() * 0.5}`;
-      snow.append(flake);
+  const blossom = (x, y, c) => [0, 72, 144, 216, 288].map((a) => {
+    const r = (a * Math.PI) / 180;
+    return `<circle cx="${x + Math.cos(r) * 3.4}" cy="${y + Math.sin(r) * 3.4}" r="3.1" fill="${c}"/>`;
+  }).join("") + `<circle cx="${x}" cy="${y}" r="2.2" fill="#e6b54e"/>`;
+  const leaf = (x, y, angle, c, k = 1) =>
+    `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${k})"><path d="M0 0C6 2 7 10 0 15C-7 10-6 2 0 0Z" fill="${c}"/><path d="M0 0V12" stroke="#6b4a33" stroke-width=".6" opacity=".6"/></g>`;
+  // що висить на нитці: at — точки на кожній дузі, draw малює одну прикрасу
+  const GARLANDS = {
+    winter: { at: [0.2, 0.5, 0.8], draw: (x, y, i) => {
+      const c = ["#ffd58a", "#b9c79a", "#f4ead9", "#e0ab6e"][i % 4];
+      return `<g class="bulb" style="--d:${-(i % 7) * 0.45}s"><circle cx="${x}" cy="${y + 6}" r="8" fill="${c}" opacity=".18"/>` +
+        `<rect x="${x - 1.6}" y="${y}" width="3.2" height="3.4" rx=".8" fill="#8a6a4d"/><ellipse cx="${x}" cy="${y + 6.6}" rx="2.8" ry="3.8" fill="${c}"/></g>`;
+    } },
+    spring: { at: [0.12, 0.32, 0.52, 0.72, 0.9], draw: (x, y, i) =>
+      i % 2 ? leaf(x, y - 1, -40, "#8fa06c", 0.7) + leaf(x, y - 1, 45, "#a9ba86", 0.6)
+            : blossom(x, y + 3, ["#fdf8ed", "#e3d5ee"][(i >> 1) % 2]) },
+    summer: { at: [0.12, 0.31, 0.5, 0.69, 0.88], draw: (x, y, i) => {
+      const c = ["#eebc47", "#a9ba86", "#f4ead9", "#a9c3c8"][i % 4];
+      return `<path d="M${x - 6} ${y - 1}L${x + 6} ${y - 1}L${x} ${y + 12}Z" fill="${c}"/>`;
+    } },
+    autumn: { at: [0.14, 0.34, 0.54, 0.74, 0.92], draw: (x, y, i) =>
+      leaf(x, y - 1, [-28, 16, -8, 32, -36][i % 5], ["#d9a441", "#b9803c", "#8e8a4f", "#e5b552"][i % 4]) },
+  };
+
+  let decorated = "";
+  function setSeason() {
+    const name = currentSeason();
+    document.documentElement.dataset.season = name;
+    if (decorated === name) return;
+    decorated = name;
+    document.querySelectorAll("use.acc").forEach((u) => u.setAttribute("href", "#acc-" + name));
+    const board = $("#board"), NS = "http://www.w3.org/2000/svg";
+    board.querySelectorAll(":scope > .fall, :scope > .garland").forEach((n) => n.remove());
+
+    const { count, size, time, colors } = SEASONS[name].fall;
+    const fall = el("div", { class: "fall " + name, "aria-hidden": "true" });
+    const between = ([a, b]) => a + Math.random() * (b - a);
+    for (let i = 0; i < count; i++) {
+      const bit = el("span"), t = between(time);
+      bit.style.cssText = `left:${Math.random() * 100}%;--s:${between(size)}px;--t:${t}s;--d:${-Math.random() * t}s;` +
+        `--x:${Math.random() * 40 - 20}px;--y:${8 + Math.random() * 84}%;--dy:${Math.random() * 36 - 18}px;--c:${colors[i % colors.length]};opacity:${0.35 + Math.random() * 0.5}`;
+      fall.append(bit);
     }
-    board.prepend(snow);
+    board.prepend(fall);
 
     const garland = document.createElementNS(NS, "svg");
     garland.setAttribute("class", "garland");
     garland.setAttribute("aria-hidden", "true");
     board.append(garland);
-    const COLORS = ["#ffd58a", "#b9c79a", "#f4ead9", "#e0ab6e"];
+    const { at, draw } = GARLANDS[name];
     // провисає дугами по ширині дошки
     const hang = () => {
       const w = board.clientWidth;
-      if (!w) return;
+      if (!w || !garland.isConnected) return;
       const n = Math.max(3, Math.round(w / 110)), step = (w - 16) / n;
-      let wire = "M8 8", bulbs = "";
+      let wire = "M8 8", items = "";
       for (let i = 0; i < n; i++) {
         const x0 = 8 + i * step;
         wire += ` Q${x0 + step / 2} 30 ${x0 + step} 8`;
-        [0.2, 0.5, 0.8].forEach((t, j) => {
-          const x = x0 + step * t, y = 8 + 44 * t * (1 - t), c = COLORS[(i * 3 + j) % COLORS.length];
-          bulbs += `<g class="bulb" style="--d:${-((i * 3 + j) % 7) * 0.45}s"><circle cx="${x}" cy="${y + 6}" r="8" fill="${c}" opacity=".18"/>` +
-            `<rect x="${x - 1.6}" y="${y}" width="3.2" height="3.4" rx=".8" fill="#8a6a4d"/><ellipse cx="${x}" cy="${y + 6.6}" rx="2.8" ry="3.8" fill="${c}"/></g>`;
-        });
+        at.forEach((t, j) => { items += draw(x0 + step * t, 8 + 44 * t * (1 - t), i * at.length + j); });
       }
       garland.setAttribute("viewBox", `0 0 ${w} 40`);
-      garland.innerHTML = `<path d="${wire}" fill="none" stroke="#8a6a4d" stroke-width="1.2"/>${bulbs}`;
+      garland.innerHTML = `<path d="${wire}" fill="none" stroke="#8a6a4d" stroke-width="1.4"/>${items}`;
     };
     new ResizeObserver(hang).observe(board);
   }
@@ -1114,6 +1210,7 @@
         "Планів поки немає, тож Джек тренується за вас",
         "Поки ви вирішуєте, Джек уже при ділі",
         "Джек нагадує: насінинка сама себе не з'їсть",
+        ...SEASONS[currentSeason()].lines,
       ];
       $("#pet-line").textContent = isNight()
         ? "Джек уже спить. Може, запланувати щось на завтра?"
@@ -1674,6 +1771,7 @@
       )
     ));
     $("#photo-empty").hidden = state.photos.length > 0;
+    renderCalendar();
     renderBoard();
   }
 

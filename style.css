@@ -113,9 +113,18 @@ textarea { resize: vertical; }
 }
 
 .board-greet { 
-  font: 700 2rem/1.05 var(--hand); margin: 0 4rem .6rem 0; color: var(--chalk);
+  font: 700 2rem/1.05 var(--hand); margin: 0 7.6rem .6rem 0; color: var(--chalk);
   text-wrap: balance;
  }
+/* кубик «Не знаємо, що робити»: крейдяний малюнок поруч із чашкою */
+.board-die {
+  position: absolute; top: 3.6rem; right: calc(1.1rem + 74px); width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: none; background: none; color: var(--chalk); opacity: .9; cursor: pointer;
+}
+.board-die svg { width: 40px; height: 40px; overflow: visible; transform: rotate(-10deg); }
+.board-die rect { fill: none; stroke: currentColor; stroke-width: 2.4; }
+.board-die circle { fill: currentColor; }
+.board-die:active svg { transform: rotate(-10deg) scale(.88); }
 .board-next { display: grid; gap: .1rem; margin-bottom: .6rem; }
 .next-item { 
   display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); gap: .5rem; align-items: baseline;
@@ -341,11 +350,9 @@ textarea { resize: vertical; }
 .pet.corner { position: absolute; right: -.75rem; bottom: -.55rem; width: 100px; margin: 0; }
 .pet.corner .pet-foot, .pet.corner .set { display: none; }
 .pet.corner .say { transform: translateX(-34px); }
-.board-foot.has-pet { min-height: 66px; }
-@media (min-width: 761px) { .board-foot.has-pet { padding-right: 104px; } }
-.board-foot.has-pet .board-dice { position: relative; z-index: 1; }
+.board-foot.has-pet { min-height: 84px; }
 @media (max-width: 370px) { .pet.corner { width: 88px; } }
-@media (max-width: 340px) { .pet.corner { width: 68px; } .board-foot.has-pet .board-dice { font-size: .8rem; padding-left: .7rem; padding-right: .7rem; } }
+@media (max-width: 340px) { .pet.corner { width: 68px; } }
 
 .board-foot {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .45rem;
@@ -353,12 +360,6 @@ textarea { resize: vertical; }
 }
 .board-stats { display: flex; gap: .9rem; font-size: .74rem; color: var(--chalk-dim); }
 .board-stats b { display: block; font: 700 1.35rem/1 var(--hand); color: var(--chalk); }
-.board-dice {
-  font: 700 .88rem var(--ui); color: var(--espresso); background: var(--chalk); border: none;
-  border-radius: 999px; padding: .6rem 1rem; cursor: pointer; transition: transform .08s;
-}
-.board-dice { font-size: .82rem; padding-top: .45rem; padding-bottom: .45rem; }
-.board-dice:active { transform: scale(.96) rotate(-2deg); }
 .board-random {
   margin-top: 1rem; padding: .9rem 1rem; border-radius: var(--r);
   background: rgba(244, 234, 217, .08); box-shadow: inset 0 0 0 1.5px rgba(244, 234, 217, .2);
@@ -862,7 +863,8 @@ html[data-season="autumn"] .p-autumn { display: inline; }
 /* місце під прикрасу вгорі дошки */
 #board { padding-top: 2.3rem; }
 #board .cup-art { top: 2.1rem; }
-#board > :not(.fall):not(.garland):not(.cup-art) { position: relative; z-index: 1; } /* те, що летить, під текстом */
+#board .board-die { z-index: 2; }
+#board > :not(.fall):not(.garland):not(.cup-art):not(.board-die) { position: relative; z-index: 1; } /* те, що летить, під текстом */
 .garland { position: absolute; left: 0; top: 2px; width: 100%; height: 40px; overflow: visible; pointer-events: none; }
 .bulb { animation: glow 3.2s ease-in-out var(--d) infinite; }
 @keyframes glow { 50% { opacity: .45; } }
@@ -956,7 +958,6 @@ html[data-theme="dark"] .btn-primary,
 html[data-theme="dark"] .add-btn,
 html[data-theme="dark"] .chip.active,
 html[data-theme="dark"] .avatar,
-html[data-theme="dark"] .board-dice,
 html[data-theme="dark"] .tab.active,
 html[data-theme="dark"] .fab { color: #1a120e; }
 html[data-theme="dark"] .avatar.them { background: var(--sage); }
@@ -1007,8 +1008,9 @@ html[data-theme="dark"] .modal { background: rgba(0, 0, 0, .6); }
   .toast { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
   .fab { bottom: calc(5.3rem + env(safe-area-inset-bottom)); }
 
-  .board-greet { font-size: 1.75rem; }
+  .board-greet { font-size: 1.75rem; margin-right: 5.2rem; }
   .board .cup-art { width: 46px; height: 42px; }
+  .board-die { top: 2.15rem; right: calc(1.1rem + 44px); }
   .install-hint { padding: .65rem .75rem; gap: .65rem; }
   .install-ic img { width: 36px; height: 36px; }
   .row, #cal-form .row, #media-form .row { grid-template-columns: 1fr; }

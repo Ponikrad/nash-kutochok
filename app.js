@@ -686,12 +686,36 @@
     box.hidden = false;
   }
 
-  $("#random-wish").addEventListener("click", () =>
+  // крейдяний кубик на дошці: перекидається й випадає іншою гранню
+  const PIPS = [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]]; // зсуви від центру
+  const FACES = [[0], [1, 2], [1, 0, 2], [1, 4, 3, 2], [1, 4, 0, 3, 2], [1, 4, 5, 6, 3, 2]];
+  let face = 4;
+  function rollDie() {
+    face = (face + 1 + Math.floor(Math.random() * 5)) % 6;
+    const dots = FACES[face].map((i) => {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", 20 + PIPS[i][0] * 6.5);
+      c.setAttribute("cy", 20 + PIPS[i][1] * 6.5);
+      c.setAttribute("r", 2.5);
+      return c;
+    });
+    const swap = () => $("#die-pips").replaceChildren(...dots);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return swap();
+    $("#random-wish svg").animate([
+      { transform: "rotate(-10deg)" },
+      { transform: "translateY(-8px) rotate(170deg) scale(1.12)", offset: 0.5 },
+      { transform: "rotate(350deg)" },
+    ], { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)" });
+    setTimeout(swap, 200);
+  }
+
+  $("#random-wish").addEventListener("click", () => {
+    rollDie();
     showRandom($("#random-result"),
       state.wishes.filter((w) => !w.done && (state.cat === "all" || w.category === state.cat)),
       "Немає з чого вибирати, спершу додайте хотілку 🙂",
-      (w) => `${catById(w.category).icon} ${w.title}`)
-  );
+      (w) => `${catById(w.category).icon} ${w.title}`);
+  });
 
   // ---------- план і спогад ----------
   function openPlanModal(w) {

@@ -209,6 +209,12 @@
           </g>
           <path d="M60 80l-7.5-7a4.6 4.6 0 0 1 7.5-5.4 4.6 4.6 0 0 1 7.5 5.4z" fill="currentColor"/>
         </svg>
+          <button id="random-wish" type="button" class="board-die" aria-label="Не знаємо, що робити" title="Не знаємо, що робити">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <rect x="6" y="6" width="28" height="28" rx="8"/>
+              <g id="die-pips"><circle cx="13.5" cy="13.5" r="2.5"/><circle cx="26.5" cy="13.5" r="2.5"/><circle cx="20" cy="20" r="2.5"/><circle cx="13.5" cy="26.5" r="2.5"/><circle cx="26.5" cy="26.5" r="2.5"/></g>
+            </svg>
+          </button>
           <p id="greeting" class="board-greet"></p>
           <div id="board-next" class="board-next"></div>
           <div id="board-pet" class="pet" hidden>
@@ -439,7 +445,6 @@
           <button id="board-memory" class="board-memory" type="button" hidden></button>
           <div class="board-foot">
             <div id="board-stats" class="board-stats"></div>
-            <button id="random-wish" type="button" class="board-dice">🎲 Не знаємо, що робити</button>
           </div>
           <div id="random-result" class="board-random" hidden></div>
         </div>
